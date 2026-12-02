@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng Quản Trị Giáo Viên - THPT Tam Giang</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        .admin-header {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 16px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-title h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .header-btn-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn-header {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-home {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+
+        .btn-home:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-logout {
+            background: #ef4444;
+            color: #ffffff;
+            border: none;
+        }
+
+        .btn-logout:hover {
+            background: #dc2626;
+        }
+
+        /* MAIN CONTAINER */
+        .container {
+            max-width: 1100px;
+            width: 100%;
+            margin: 28px auto;
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .card-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* FORM NẠP FILE */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.9rem;
+            background: #fff;
+            outline: none;
+        }
+
+        .form-control:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+        }
+
+        .btn-upload {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+        }
+
+        .btn-upload:hover {
+            background: #1d4ed8;
+        }
+
+        /* BẢNG TÀI LIỆU */
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 600;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+        }
+
+        tr:hover td {
+            background: #f8fafc;
+        }
+
+        .badge-cat {
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .btn-delete {
+            background: #fee2e2;
+            color: #ef4444;
+            border: 1px solid #fca5a5;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-delete:hover {
+            background: #ef4444;
+            color: #ffffff;
+        }
+
+        /* MODAL BẢO MẬT ĐÒI MẬT KHẨU */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-box {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 32px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            text-align: center;
+        }
+
+        .modal-box h2 {
+            font-size: 1.25rem;
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+
+        .modal-box p {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 20px;
+        }
+
+        .btn-login {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MODAL YÊU CẦU MẬT KHẨU BẢO MẬT -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal-box">
+            <h2>🔐 XÁC THỰC QUẢN TRỊ</h2>
+            <p>Vui lòng nhập mật mã Giáo viên để tiếp tục</p>
+            <input type="password" id="adminPasswordInput" class="form-control" placeholder="Nhập mật khẩu tại đây..." onkeypress="if(event.key==='Enter') submitLogin()">
+            <button class="btn-login" onclick="submitLogin()">Đăng Nhập</button>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="admin-header">
+        <div class="header-title">
+            <h1>🏫 Cổng Quản Trị Dữ Liệu Giáo Viên</h1>
+        </div>
+        <div class="header-btn-group">
+            <a href="/" class="btn-header btn-home">🏠 Về Trang Chatbot</a>
+            <button class="btn-header btn-logout" onclick="logoutAdmin()">🔒 Đăng Xuất</button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="container" id="adminContent" style="display: none;">
+        <!-- NẠP TÀI LIỆU MỚI -->
+        <section class="card">
+            <h2 class="card-title">📤 Nạp Tài Liệu & Thời Khóa Biểu Mới</h2>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label for="docCategory">Chọn Danh Mục Tài Liệu:</label>
+                    <select id="docCategory" class="form-control">
+                        <option value="ke_hoach">📋 Văn bản / Kế hoạch chung</option>
+                        <option value="chinh_khoa">📘 Thời khóa biểu Chính khóa</option>
+                        <option value="on_thi_tnthpt">🎓 Lịch ôn thi TNTHPT</option>
+                        <option value="the_duc_gdqp">⚽ Lịch học Thể dục & GDQP</option>
+                        <option value="lich_thi">📝 Lịch thi & Kiểm tra</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="fileInput">Chọn File (.docx, .pdf, .xlsx, .xls):</label>
+                    <input type="file" id="fileInput" class="form-control" accept=".docx,.pdf,.xlsx,.xls" required>
+                </div>
+                <button type="submit" class="btn-upload">🚀 Nạp Tài Liệu Vào Hệ Thống</button>
+            </form>
+        </section>
+
+        <!-- DANH SÁCH TÀI LIỆU ĐÃ NẠP -->
+        <section class="card">
+            <h2 class="card-title">📚 Danh Sách Tài Liệu Đã Nạp (<span id="totalDocs">0</span>)</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Tên File / Tiêu Đề</th>
+                            <th>Danh Mục</th>
+                            <th>Thời Gian Nạp</th>
+                            <th>Văn Bản Gốc</th>
+                            <th>Thao Tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="docTableBody">
+                        <!-- Dữ liệu được tải tự động qua API -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        let currentAdminKey = "";
+
+        // 1. KIỂM TRA PHIÊN ĐĂNG NHẬP (LƯU TRONG SESSIONSTORAGE)
+        document.addEventListener("DOMContentLoaded", function() {
+            const savedKey = sessionStorage.getItem("admin_key");
+            if (savedKey) {
+                verifyAndLoad(savedKey);
+            } else {
+                document.getElementById("loginModal").style.display = "flex";
+            }
+        });
+
+        // 2. XÁC THỰC MẬT KHẨU KHỞI TẠO
+        async function submitLogin() {
+            const pwd = document.getElementById("adminPasswordInput").value.trim();
+            if (!pwd) return;
+
+            const res = await fetch("/api/verify-admin", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password: pwd })
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                sessionStorage.setItem("admin_key", pwd);
+                currentAdminKey = pwd;
+                document.getElementById("loginModal").style.display = "none";
+                document.getElementById("adminContent").style.display = "flex";
+                loadDocumentList();
+            } else {
+                alert(data.message || "Mật khẩu không chính xác!");
+            }
+        }
+
+        async function verifyAndLoad(key) {
+            const res = await fetch("/api/verify-admin", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password: key })
+            });
+            const data = await res.json();
+            if (data.success) {
+                currentAdminKey = key;
+                document.getElementById("loginModal").style.display = "none";
+                document.getElementById("adminContent").style.display = "flex";
+                loadDocumentList();
+            } else {
+                sessionStorage.removeItem("admin_key");
+                document.getElementById("loginModal").style.display = "flex";
+            }
+        }
+
+        // 3. ĐĂNG XUẤT KHỎI HỆ THỐNG
+        function logoutAdmin() {
+            sessionStorage.removeItem("admin_key");
+            location.reload();
+        }
+
+        // 4. NẠP DỮ LIỆU TÀI LIỆU
+        document.getElementById("uploadForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById("fileInput");
+            const category = document.getElementById("docCategory").value;
+
+            if (!fileInput.files.length) return;
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            formData.append("category", category);
+
+            try {
+                const res = await fetch("/upload", {
+                    method: "POST",
+                    headers: { "X-Admin-Key": currentAdminKey },
+                    body: formData
+                });
+                const data = await res.json();
+                alert(data.message);
+                if (data.success) {
+                    fileInput.value = "";
+                    loadDocumentList();
+                }
+            } catch (err) {
+                alert("Lỗi khi nạp file!");
+            }
+        });
+
+        // 5. TẢI DANH SÁCH TÀI LIỆU
+        async function loadDocumentList() {
+            const res = await fetch("/api/documents");
+            const data = await res.json();
+            if (!data.success) return;
+
+            document.getElementById("totalDocs").innerText = data.total;
+            const tbody = document.getElementById("docTableBody");
+            tbody.innerHTML = "";
+
+            data.documents.forEach((doc, idx) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${idx + 1}</td>
+                    <td><strong>${doc.ten_file}</strong></td>
+                    <td><span class="badge-cat">${doc.loai_tai_lieu}</span></td>
+                    <td>${doc.thoi_gian}</td>
+                    <td><a href="${doc.duong_dan_file}" target="_blank" style="color: #2563eb; text-decoration: underline;"> Xem file</a></td>
+                    <td><button class="btn-delete" onclick="deleteDoc(${doc.id})"> Xóa</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 6. XÓA TÀI LIỆU
+        async function deleteDoc(docId) {
+            if (!confirm("Bạn có chắc chắn muốn xóa văn bản này khỏi hệ thống?")) return;
+
+            const res = await fetch("/api/delete-doc", {
+                method: "POST",
+                headers: { 
+                    "Content-Type": "application/json",
+                    "X-Admin-Key": currentAdminKey
+                },
+                body: JSON.stringify({ doc_id: docId })
+            });
+            const data = await res.json();
+            alert(data.message);
+            if (data.success) {
+                loadDocumentList();
+            }
+        }
+    </script>
+</body>
+</html>

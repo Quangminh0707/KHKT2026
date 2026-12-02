@@ -1,0 +1,740 @@
+import base64
+from datetime import datetime
+import json
+import os
+import re
+import warnings
+from docx import Document
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_from_directory
+from flask_cors import CORS
+import google.generativeai as genai
+import pandas as pd
+from pypdf import PdfReader
+import requests
+
+# 1. ẨN CẢNH BÁO PACKAGE CŨ
+warnings.filterwarnings('ignore', category=FutureWarning)
+
+# NẠP CẤU HÌNH BIẾN MÔI TRƯỜNG (.env)
+load_dotenv()
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(BASE_DIR, 'data.json')
+UPLOAD_FOLDER = os.path.join(BASE_DIR, 'tailieu')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# Khởi tạo Flask App
+app = Flask(__name__, template_folder=BASE_DIR, static_folder=BASE_DIR)
+CORS(app)
+
+# CẤU HÌNH GEMINI & MẬT MÃ QUẢN TRỊ
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+if GEMINI_API_KEY:
+  genai.configure(api_key=GEMINI_API_KEY)
+else:
+  print('⚠️ CẢNH BÁO: Chưa tìm thấy GEMINI_API_KEY trong biến môi trường!')
+
+ADMIN_SECRET_KEY = os.getenv('ADMIN_KEY', 'thptabc@2026')
+
+GITHUB_TOKEN = os.getenv('GITHUB_TOKEN')
+GITHUB_REPO = os.getenv('GITHUB_REPO')
+GITHUB_BRANCH = os.getenv('GITHUB_BRANCH', 'main')
+
+# QUY TẮC ĐỒNG BỘ THỨ (CHỮ & SỐ)
+DAY_PATTERNS = [
+    (r'thứ\s*hai|\bthứ\s*2\b|\bt2\b', 'Thứ 2 / Thứ Hai'),
+    (r'thứ\s*ba|\bthứ\s*3\b|\bt3\b', 'Thứ 3 / Thứ Ba'),
+    (r'thứ\s*tư|\bthứ\s*bốn|\bthứ\s*4\b|\bt4\b', 'Thứ 4 / Thứ Tư'),
+    (r'thứ\s*năm|\bthứ\s*5\b|\bt5\b', 'Thứ 5 / Thứ Năm'),
+    (r'thứ\s*sáu|\bthứ\s*6\b|\bt6\b', 'Thứ 6 / Thứ Sáu'),
+    (r'thứ\s*bảy|\bthứ\s*7\b|\bt7\b', 'Thứ 7 / Thứ Bảy'),
+    (r'chủ\s*nhật|\bcn\b', 'Chủ Nhật'),
+]
+
+
+def load_data():
+  """Đọc dữ liệu từ file data.json an toàn"""
+  if not os.path.exists(DATA_FILE):
+    return []
+  try:
+    with open(DATA_FILE, 'r', encoding='utf-8') as f:
+      data = json.load(f)
+      return data if isinstance(data, list) else []
+  except Exception as e:
+    print(f'Lỗi khi đọc {DATA_FILE}: {e}')
+    return []
+
+
+def save_data(data):
+  """Ghi dữ liệu vào file data.json"""
+  try:
+    with open(DATA_FILE, 'w', encoding='utf-8') as f:
+      json.dump(data, f, ensure_ascii=False, indent=2)
+    return True
+  except Exception as e:
+    print(f'Lỗi khi ghi {DATA_FILE}: {e}')
+    return False
+
+
+def push_to_github(file_path_in_repo, content_bytes, commit_message):
+  """Tự động đồng bộ file lên GitHub"""
+  if not GITHUB_TOKEN or not GITHUB_REPO:
+    return False
+
+  url = f'https://api.github.com/repos/{GITHUB_REPO}/contents/{file_path_in_repo}'
+  headers = {
+      'Authorization': f'Bearer {GITHUB_TOKEN}',
+      'Accept': 'application/vnd.github.v3+json',
+  }
+
+  try:
+    sha = None
+    res_check = requests.get(url, headers=headers, timeout=10)
+    if res_check.status_code == 200:
+      sha = res_check.json().get('sha')
+
+    payload = {
+        'message': commit_message,
+        'content': base64.b64encode(content_bytes).decode('utf-8'),
+        'branch': GITHUB_BRANCH,
+    }
+    if sha:
+      payload['sha'] = sha
+
+    res_put = requests.put(url, headers=headers, json=payload, timeout=15)
+    return res_put.status_code in (200, 201)
+  except Exception as e:
+    print(f'Lỗi GitHub API: {e}')
+    return False
+
+
+def parse_pdf_safely(file_path):
+  """Duỗi phẳng bảng PDF: Tách riêng từng cặp [Tiết/Lớp] - [Thứ/Cột] - [Môn học]"""
+  extracted_lines = []
+  try:
+    import pdfplumber
+
+    with pdfplumber.open(file_path) as pdf:
+      for page in pdf.pages:
+        tables = page.extract_tables()
+        if tables:
+          for table in tables:
+            if not table or len(table) < 2:
+              continue
+
+            raw_headers = table[0]
+            headers = []
+            last_h = 'Thông tin'
+            for h in raw_headers:
+              h_clean = str(h).strip().replace('\n', ' ') if h else ''
+              if h_clean:
+                last_h = h_clean
+              headers.append(last_h)
+
+            for row in table[1:]:
+              if not row:
+                continue
+              row_label = (
+                  str(row[0]).strip().replace('\n', ' ') if row[0] else ''
+              )
+
+              for col_idx in range(1, len(row)):
+                val = (
+                    str(row[col_idx]).strip().replace('\n', ' ')
+                    if col_idx < len(row) and row[col_idx]
+                    else ''
+                )
+                if val and val.lower() not in [
+                    'none',
+                    'null',
+                    'nan',
+                    '',
+                    'trống',
+                ]:
+                  col_name = (
+                      headers[col_idx]
+                      if col_idx < len(headers)
+                      else f'Cột {col_idx+1}'
+                  )
+                  if row_label:
+                    extracted_lines.append(f'{col_name} -> {row_label}: {val}')
+                  else:
+                    extracted_lines.append(f'{col_name}: {val}')
+        else:
+          text = page.extract_text()
+          if text:
+            extracted_lines.append(text)
+  except Exception as e:
+    print(f'Lỗi đọc pdfplumber: {e}')
+
+  if not extracted_lines:
+    try:
+      reader = PdfReader(file_path)
+      pdf_text = [
+          p.extract_text().strip() for p in reader.pages if p.extract_text()
+      ]
+      if pdf_text:
+        extracted_lines = pdf_text
+    except Exception as err:
+      print(f'Lỗi đọc bằng pypdf: {err}')
+
+  return '\n'.join(extracted_lines)
+
+
+def parse_excel_safely(file_path):
+  """Duỗi phẳng ma trận bảng Excel thành từng dòng Thứ - Tiết độc lập"""
+  excel_sheets = None
+  try:
+    excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='openpyxl')
+  except Exception:
+    try:
+      excel_sheets = pd.read_excel(file_path, sheet_name=None)
+    except Exception as err:
+      raise Exception(f'Không thể đọc file Excel. Chi tiết: {err}')
+
+  sheets_text_list = []
+  for sheet_name, df in excel_sheets.items():
+    df = df.dropna(how='all')
+    if df.empty:
+      continue
+
+    sheet_header = f'=== BẢNG THỜI KHÓA BIỂU (Trang tính: {sheet_name}) ===\n'
+    headers = [str(c).strip() for c in df.columns]
+    rows_formatted = []
+
+    for _, row in df.iterrows():
+      row_vals = row.values
+      row_label = str(row_vals[0]).strip() if pd.notna(row_vals[0]) else ''
+
+      for h, val in zip(headers[1:], row_vals[1:]):
+        val_str = str(val).strip() if pd.notna(val) else ''
+        if val_str and val_str.lower() not in [
+            'nan',
+            'trống',
+            'none',
+            'null',
+            '[nghỉ / không có tiết]',
+        ]:
+          rows_formatted.append(f'{h} -> {row_label}: {val_str}')
+
+    if rows_formatted:
+      sheets_text_list.append(sheet_header + '\n'.join(rows_formatted))
+
+  return '\n\n'.join(sheets_text_list)
+
+
+def chunk_text(text, max_chars=2000):
+  """Chia văn bản thành các đoạn lớn (2000 ký tự) để giữ trọn vẹn ngữ cảnh"""
+  paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
+  chunks = []
+  current_chunk = ''
+
+  for p in paragraphs:
+    if len(current_chunk) + len(p) <= max_chars:
+      current_chunk += '\n' + p if current_chunk else p
+    else:
+      if current_chunk:
+        chunks.append(current_chunk.strip())
+      current_chunk = p
+  if current_chunk:
+    chunks.append(current_chunk.strip())
+
+  if not chunks and text:
+    for i in range(0, len(text), max_chars):
+      chunks.append(text[i : i + max_chars].strip())
+
+  return chunks
+
+
+def search_top_chunks(query, db, top_k=4):
+  """Truy xuất các đoạn văn bản khớp nhất với câu hỏi (Hỗ trợ quy đổi đồng bộ Thứ)"""
+  q_low = query.lower()
+
+  # 1. Nhận diện các Thứ được hỏi trong câu hỏi
+  active_day_patterns = []
+  for pat, label in DAY_PATTERNS:
+    if re.search(pat, q_low):
+      active_day_patterns.append(pat)
+
+  stop_words = {
+      'là',
+      'của',
+      'và',
+      'có',
+      'cho',
+      'trong',
+      'được',
+      'với',
+      'các',
+      'những',
+      'này',
+      'đó',
+      'về',
+      'thì',
+      'mà',
+      'ở',
+      'như',
+      'tôi',
+      'bạn',
+      'mình',
+      'khi',
+      'nào',
+      'gì',
+      'sao',
+      'hỏi',
+      'xem',
+      'biết',
+      'giúp',
+  }
+  raw_words = [w.lower() for w in re.findall(r'\w+', query) if len(w) > 1]
+  words = [w for w in raw_words if w not in stop_words]
+
+  if not words and not active_day_patterns:
+    return []
+
+  schedule_keywords = [
+      'thời khóa biểu',
+      'tkb',
+      'lịch học',
+      'lịch thi',
+      'tiết',
+      'thứ',
+      'phụ đạo',
+      'thể dục',
+      'gdqp',
+      'quốc phòng',
+      'thi học kỳ',
+      'thi thử',
+      'môn',
+      'ôn thi',
+      'tốt nghiệp',
+      'tnthpt',
+      'ôn tập',
+  ]
+  is_schedule_query = (
+      any(k in q_low for k in schedule_keywords) or len(active_day_patterns) > 0
+  )
+
+  class_match = re.search(r'\b(1[a-z0-9]+)\b', q_low)
+  target_class = class_match.group(1) if class_match else None
+
+  scored_chunks = []
+  cat_labels = {
+      'chinh_khoa': 'TKB CHÍNH KHÓA',
+      'phu_dao': 'LỊCH ÔN THI TNTHPT',
+      'on_thi_tnthpt': 'LỊCH ÔN THI TNTHPT',
+      'the_duc_gdqp': 'LỊCH THỂ DỤC - GDQP',
+      'lich_thi': 'LỊCH THI',
+      'ke_hoach': 'KẾ HOẠCH CHUNG',
+  }
+
+  for doc in db:
+    doc_cat = doc.get('loai_tai_lieu', 'ke_hoach')
+    title = doc.get('tieu_de', '')
+    filename = doc.get('ten_file_goc', '')
+    time_info = doc.get('thoi_gian', 'Đang cập nhật')
+    file_path = doc.get('duong_dan_file', '')
+    content = doc.get('noi_dung', '')
+
+    title_lower = (title + ' ' + filename).lower()
+    title_score = sum(3 for w in words if w in title_lower)
+
+    category_boost = 0
+    if is_schedule_query:
+      if any(
+          k in q_low for k in ['ôn thi', 'tnthpt', 'tốt nghiệp', 'phụ đạo']
+      ) and doc_cat in ['phu_dao', 'on_thi_tnthpt']:
+        category_boost = 8
+      elif any(k in q_low for k in ['chính khóa', 'lớp']) and doc_cat == 'chinh_khoa':
+        category_boost = 8
+      elif any(
+          k in q_low for k in ['thể dục', 'gdqp', 'quốc phòng']
+      ) and doc_cat == 'the_duc_gdqp':
+        category_boost = 8
+      elif any(
+          k in q_low for k in ['lịch thi', 'thi học kỳ', 'thi giữa kỳ']
+      ) and doc_cat == 'lich_thi':
+        category_boost = 8
+
+    chunks = chunk_text(content)
+    for chunk in chunks:
+      chunk_lower = chunk.lower()
+      body_score = sum(2 for w in words if w in chunk_lower)
+
+      # ⚡ CỘNG ĐIỂM ƯU TIÊN CAO (+20 ĐIỂM) NẾU ĐOẠN KHỚP VỚI THỨ ĐƯỢC HỎI (DÙ VIẾT BẰNG CHỮ HAY SỐ)
+      day_score = 0
+      for pat in active_day_patterns:
+        if re.search(pat, chunk_lower):
+          day_score += 20
+
+      if target_class and target_class in chunk_lower:
+        body_score += 15
+
+      total_score = title_score + category_boost + body_score + day_score
+
+      # Đảm bảo đoạn văn bản thực sự chứa từ khóa hoặc đúng Thứ cần tra cứu
+      if body_score > 0 or day_score > 0:
+        cat_tag = cat_labels.get(doc_cat, 'TÀI LIỆU')
+        display_name = filename if filename else title
+        scored_chunks.append({
+            'score': total_score,
+            'title': f'[{cat_tag}] {display_name}',
+            'time': time_info,
+            'file_path': file_path,
+            'text': chunk,
+        })
+
+  scored_chunks.sort(key=lambda x: x['score'], reverse=True)
+
+  if scored_chunks:
+    max_score = scored_chunks[0]['score']
+    filtered_chunks = [
+        c for c in scored_chunks if c['score'] >= max_score * 0.4
+    ]
+    return filtered_chunks[:top_k]
+
+  return []
+
+
+@app.route('/')
+def home():
+  return send_from_directory(BASE_DIR, 'index.html')
+
+
+@app.route('/admin')
+def admin_page():
+  return send_from_directory(BASE_DIR, 'admin.html')
+
+
+@app.route('/tailieu/<path:filename>', methods=['GET'])
+def serve_file(filename):
+  safe_filename = filename.replace('\\', '/').split('/')[-1]
+  return send_from_directory(UPLOAD_FOLDER, safe_filename, as_attachment=False)
+
+
+@app.route('/api/verify-admin', methods=['POST'])
+def verify_admin():
+  req = request.get_json(silent=True) or {}
+  password = req.get('password', '').strip()
+  if password == ADMIN_SECRET_KEY:
+    return jsonify({'success': True})
+  return jsonify({'success': False, 'message': 'Mật khẩu không chính xác!'}), 403
+
+
+@app.route('/upload', methods=['POST'])
+def upload_file():
+  admin_key = request.headers.get('X-Admin-Key') or request.form.get(
+      'admin_key', ''
+  )
+  if admin_key.strip() != ADMIN_SECRET_KEY:
+    return jsonify({'success': False, 'message': 'Sai mật mã quản trị!'}), 403
+
+  if 'file' not in request.files:
+    return (
+        jsonify({'success': False, 'message': 'Không tìm thấy tệp đính kèm!'}),
+        400,
+    )
+
+  file = request.files['file']
+  filename = file.filename
+  category = request.form.get('category', 'ke_hoach')
+  if not filename:
+    return (
+        jsonify({'success': False, 'message': 'Tên tệp không hợp lệ!'}),
+        400,
+    )
+
+  save_path = os.path.join(UPLOAD_FOLDER, filename)
+  file.save(save_path)
+
+  doc_text = ''
+
+  if filename.lower().endswith('.docx'):
+    try:
+      doc = Document(save_path)
+      paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+      if paragraphs:
+        doc_text = ' '.join(paragraphs)
+    except Exception as e:
+      return (
+          jsonify({'success': False, 'message': f'Lỗi đọc file Word: {e}'}),
+          500,
+      )
+
+  elif filename.lower().endswith('.pdf'):
+    try:
+      doc_text = parse_pdf_safely(save_path)
+    except Exception as e:
+      return (
+          jsonify({'success': False, 'message': f'Lỗi đọc file PDF: {e}'}),
+          500,
+      )
+
+  elif filename.lower().endswith(('.xlsx', '.xls')):
+    try:
+      doc_text = parse_excel_safely(save_path)
+    except Exception as e:
+      return (
+          jsonify({'success': False, 'message': f'Lỗi đọc file Excel: {e}'}),
+          500,
+      )
+  else:
+    return (
+        jsonify({
+            'success': False,
+            'message': 'Chỉ hỗ trợ tệp .docx, .pdf, .xlsx, .xls!',
+        }),
+        400,
+    )
+
+  if not doc_text:
+    return (
+        jsonify({
+            'success': False,
+            'message': 'Tệp trống hoặc không chứa nội dung chữ!',
+        }),
+        400,
+    )
+
+  # TỰ ĐỘNG LẤY THỜI GIAN NẠP FILE THỰC TẾ
+  now_str = datetime.now().strftime('%d/%m/%Y %H:%M')
+  time_match = re.search(
+      r'(ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?|từ\s+ngày.*?đến\s+ngày.*?\d{4}|tháng\s+\d{1,2}\s+năm\s+\d{4})',
+      doc_text,
+      re.IGNORECASE,
+  )
+  time_info = time_match.group(0) if time_match else f'Nạp ngày {now_str}'
+
+  db = load_data()
+  rel_file_path = f'tailieu/{filename}'.replace('\\', '/')
+
+  existing_index = next(
+      (
+          i
+          for i, item in enumerate(db)
+          if item.get('duong_dan_file') == rel_file_path
+      ),
+      -1,
+  )
+
+  new_entry = {
+      'ten_file_goc': filename,
+      'tieu_de': filename,
+      'noi_dung': doc_text,
+      'thoi_gian': time_info,
+      'duong_dan_file': rel_file_path,
+      'loai_tai_lieu': category,
+  }
+
+  if existing_index >= 0:
+    db[existing_index] = new_entry
+  else:
+    db.append(new_entry)
+
+  save_data(db)
+
+  try:
+    with open(save_path, 'rb') as f:
+      push_to_github(
+          f'tailieu/{filename}',
+          f.read(),
+          f'Giao vien nap tai lieu: {filename}',
+      )
+    with open(DATA_FILE, 'rb') as f:
+      push_to_github('data.json', f.read(), f'Cap nhat data.json: {filename}')
+  except Exception as e:
+    print(f'Lỗi đồng bộ GitHub: {e}')
+
+  return jsonify({
+      'success': True,
+      'message': 'Nạp tài liệu thành công!',
+      'title': filename,
+      'time_info': time_info,
+  })
+
+
+@app.route('/ask', methods=['POST'])
+def ask():
+  req = request.get_json(silent=True) or {}
+  question = req.get('question', '').strip()
+
+  if not question:
+    return jsonify({
+        'answer': 'Bạn hãy nhập câu hỏi để mình hỗ trợ nhé!',
+        'source': None,
+        'file_url': None,
+    })
+
+  db = load_data()
+  if not db:
+    return jsonify({
+        'answer': (
+            'Hiện tại hệ thống chưa có dữ liệu nào. Thầy cô vui lòng vào Cổng'
+            ' Giáo Viên để nạp tài liệu nhé!'
+        ),
+        'source': None,
+        'file_url': None,
+    })
+
+  top_chunks = search_top_chunks(question, db, top_k=4)
+
+  if not top_chunks:
+    return jsonify({
+        'answer': (
+            'Xin lỗi bạn, mình chưa tìm thấy thông tin này trong các văn bản,'
+            ' thời khóa biểu hay kế hoạch hiện có của nhà trường.'
+        ),
+        'source': None,
+        'file_url': None,
+    })
+
+  context_blocks = []
+  unique_sources = []
+  unique_files = []
+
+  for i, item in enumerate(top_chunks, 1):
+    context_blocks.append(
+        f"--- DỮ LIỆU {i}: {item['title']} (Thời gian: {item['time']}) ---\n{item['text']}"
+    )
+    if item['title'] not in unique_sources:
+      unique_sources.append(item['title'])
+    if item['file_path']:
+      clean_p = item['file_path'].replace('\\', '/').lstrip('/')
+      full_url = f'/{clean_p}'
+      if full_url not in unique_files:
+        unique_files.append(full_url)
+
+  combined_context = '\n\n'.join(context_blocks)
+  primary_source = ' | '.join(unique_sources)
+  primary_file_url = unique_files if unique_files else None
+
+  prompt = f"""Bạn là Trợ lý AI học đường thân thiện, chính xác của trường THPT.
+Nhiệm vụ của bạn là giải đáp thắc mắc cho học sinh dựa trên các thông tin văn bản, thời khóa biểu và kế hoạch chính thức dưới đây.
+
+=== DỮ LIỆU THAM KHẢO ===
+{combined_context}
+========================
+
+Câu hỏi của học sinh: "{question}"
+
+Yêu cầu bắt buộc khi trả lời:
+1. Xưng hô thân thiện ('mình' và 'bạn').
+2. QUY ĐỔI TƯƠNG ĐƯƠNG TÊN THỨ:
+   - "Thứ 2" = "Thứ Hai", "Thứ 3" = "Thứ Ba", "Thứ 4" = "Thứ Tư", "Thứ 5" = "Thứ Năm", "Thứ 6" = "Thứ Sáu", "Thứ 7" = "Thứ Bảy".
+   - Học sinh hỏi "Thứ 5" hay "Thứ năm" thì ĐỀU CÓ NGHĨA LÀ MỘT. Hãy tìm toàn bộ thông tin môn học của Thứ 5 / Thứ Năm trong dữ liệu.
+3. NGUYÊN TẮC XỬ LÝ THỜI KHÓA BIỂU / LỊCH HỌC / LỊCH ÔN THI:
+   - Trích xuất chính xác các tiết học CÓ MÔN HỌC THỰC TẾ của đúng LỚP và THỨ được hỏi trong dữ liệu.
+   - Chỉ trả lời các tiết học thuộc ĐÚNG THỨ mà học sinh hỏi. Tuyệt đối KHÔNG đưa môn của các Thứ khác vào câu trả lời.
+   - Trình bày rõ ràng theo từng tiết (Tiết 1, Tiết 2, Tiết 3...). Không liệt kê tiết nghỉ hay ô rỗng.
+4. Trình bày danh sách tiết học bằng gạch đầu dòng ngắn gọn, rõ ràng.
+5. Nếu dữ liệu không ghi tên giáo viên, chỉ cần liệt kê tên Môn học, tuyệt đối không tự đoán tên giáo viên.
+"""
+
+  try:
+    model = genai.GenerativeModel('gemini-3.5-flash-lite')
+    response = model.generate_content(prompt)
+    ai_reply = response.text.strip()
+  except Exception as e:
+    print(f'⚠️ Lỗi Gemini API: {e}')
+    first_chunk = top_chunks[0]
+    snippet = (
+        first_chunk['text'][:300] + '...'
+        if len(first_chunk['text']) > 300
+        else first_chunk['text']
+    )
+    ai_reply = (
+        f"**Thông tin trích xuất từ '{first_chunk['title']}':**\n- **Thời"
+        f" gian:** {first_chunk['time']}\n- **Nội dung tóm tắt:** {snippet}\n\n*("
+        "Bạn có thể bấm vào '📄 Xem văn bản gốc' bên dưới để đối soát chi tiết"
+        ' nhé!)*'
+    )
+
+  return jsonify({
+      'answer': ai_reply,
+      'source': primary_source,
+      'file_url': primary_file_url,
+  })
+
+
+@app.route('/api/documents', methods=['GET'])
+def get_documents():
+  db = load_data()
+  cat_names = {
+      'ke_hoach': '📋 Kế hoạch chung',
+      'chinh_khoa': '📘 TKB Chính khóa',
+      'phu_dao': '🎓 Lịch ôn thi TNTHPT',
+      'on_thi_tnthpt': '🎓 Lịch ôn thi TNTHPT',
+      'the_duc_gdqp': '⚽ Thể dục & GDQP',
+      'lich_thi': '📝 Lịch thi',
+  }
+  docs_summary = []
+  for idx, item in enumerate(db):
+    cat_key = item.get('loai_tai_lieu', 'ke_hoach')
+    file_name = (
+        item.get('ten_file_goc')
+        or item.get('duong_dan_file', '').split('/')[-1]
+        or 'Văn bản'
+    )
+    docs_summary.append({
+        'id': idx,
+        'ten_file': file_name,
+        'tieu_de': item.get('tieu_de', file_name),
+        'thoi_gian': item.get('thoi_gian', 'Đang cập nhật'),
+        'loai_tai_lieu': cat_names.get(cat_key, '📋 Kế hoạch chung'),
+        'duong_dan_file': item.get('duong_dan_file', ''),
+    })
+  return jsonify({
+      'success': True,
+      'documents': docs_summary,
+      'total': len(docs_summary),
+  })
+
+
+@app.route('/api/delete-doc', methods=['POST'])
+def delete_document():
+  admin_key = request.headers.get('X-Admin-Key') or request.json.get(
+      'admin_key', ''
+  )
+  if admin_key.strip() != ADMIN_SECRET_KEY:
+    return jsonify({'success': False, 'message': 'Sai mật mã!'}), 403
+
+  req = request.get_json(silent=True) or {}
+  doc_id = req.get('doc_id')
+  db = load_data()
+
+  if doc_id is None or not (0 <= doc_id < len(db)):
+    return (
+        jsonify({'success': False, 'message': 'Văn bản không tồn tại!'}),
+        400,
+    )
+
+  removed_doc = db.pop(doc_id)
+  save_data(db)
+
+  rel_path = removed_doc.get('duong_dan_file', '')
+  if rel_path:
+    filename = rel_path.replace('\\', '/').split('/')[-1]
+    file_sys_path = os.path.join(UPLOAD_FOLDER, filename)
+    if os.path.exists(file_sys_path):
+      try:
+        os.remove(file_sys_path)
+      except Exception as e:
+        print(f'Lỗi xóa file: {e}')
+
+  try:
+    with open(DATA_FILE, 'rb') as f:
+      push_to_github(
+          'data.json',
+          f.read(),
+          f"Xoa van ban: {removed_doc.get('tieu_de')}",
+      )
+  except Exception as e:
+    print(f'Lỗi đồng bộ xóa GitHub: {e}')
+
+  return jsonify({'success': True, 'message': 'Đã xóa văn bản thành công!'})
+
+
+if __name__ == '__main__':
+  port = int(os.environ.get('PORT', 5000))
+  app.run(host='0.0.0.0', port=port, debug=False)
