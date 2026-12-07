@@ -25,7 +25,7 @@ DATA_FILE = os.path.join(BASE_DIR, 'data.json')
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'tailieu')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# Khởi tạo Flask App
+# KHỞI TẠO FLASK APP
 app = Flask(__name__, template_folder=BASE_DIR, static_folder=BASE_DIR)
 CORS(app)
 
@@ -111,57 +111,77 @@ def push_to_github(file_path_in_repo, content_bytes, commit_message):
 
 
 def parse_pdf_safely(file_path):
-  """Đọc PDF: Tự động đính kèm tên file vào nội dung để giữ chữ 'Tuần 14'"""
+  """Đọc PDF: Giữ nguyên cấu trúc ma trận Bảng (Phòng + Thứ + Môn/GV trên 1 dòng)"""
   extracted_lines = []
   filename = os.path.basename(file_path)
-
-  # Luôn chèn tên file làm dòng đầu tiên để giữ từ khóa "tuần 14", "ôn thi"
-  extracted_lines.append(f'THÔNG TIN TỆP: {filename}')
+  extracted_lines.append(f'THÔNG TIN TỆP VĂN BẢN: {filename}')
 
   try:
     import pdfplumber
 
     with pdfplumber.open(file_path) as pdf:
       for page in pdf.pages:
+        # 1. Trích xuất văn bản tiêu đề đầu trang
         page_text = page.extract_text()
         if page_text:
-          extracted_lines.append(page_text.strip())
+          header_lines = [
+              line.strip()
+              for line in page_text.split('\n')
+              if line.strip() and not line.startswith('PHÒNG')
+          ]
+          if header_lines:
+            extracted_lines.append('\n'.join(header_lines[:5]))
 
+        # 2. Trích xuất Bảng biểu ghép chuẩn ô (Cell-by-Cell Alignment)
         tables = page.extract_tables()
         if tables:
           for table in tables:
             if not table or len(table) < 2:
               continue
-            raw_headers = table
+
+            raw_headers = table[0]
             headers = [
-                str(h).strip().replace('\n', ' ') if h else ''
-                for h in raw_headers
+                str(h).strip().replace('\n', ' ') if h else f'Cột {i+1}'
+                for i, h in enumerate(raw_headers)
             ]
+
             for row in table[1:]:
               if not row:
                 continue
-              row_label = (
-                  str(row).strip().replace('\n', ' ') if row else ''
+
+              room_name = (
+                  str(row[0]).strip().replace('\n', ' ') if row[0] else ''
               )
+              if not room_name or room_name.lower() in [
+                  'none',
+                  'null',
+                  'nan',
+                  '',
+              ]:
+                room_name = 'Phòng chung'
+
               for col_idx in range(1, len(row)):
-                val = (
-                    str(row[col_idx]).strip().replace('\n', ' ')
-                    if col_idx < len(row) and row[col_idx]
-                    else ''
-                )
-                if val and val.lower() not in [
+                cell_val = row[col_idx]
+                if not cell_val:
+                  continue
+
+                cell_str = str(cell_val).strip().replace('\n', ' ')
+                if cell_str and cell_str.lower() not in [
                     'none',
                     'null',
                     'nan',
                     '',
                     'trống',
                 ]:
-                  col_name = (
+                  day_name = (
                       headers[col_idx]
                       if col_idx < len(headers)
                       else f'Cột {col_idx+1}'
                   )
-                  extracted_lines.append(f'{col_name} -> {row_label}: {val}')
+                  extracted_lines.append(
+                      f'[{room_name}] | [Thứ: {day_name}] -> {cell_str}'
+                  )
+
   except Exception as e:
     print(f'Lỗi đọc pdfplumber: {e}')
 
@@ -181,15 +201,18 @@ def parse_pdf_safely(file_path):
 
 
 def parse_excel_safely(file_path):
-  """Duỗi phẳng ma trận bảng Excel"""
+  """Đọc Excel dự phòng 3 tầng an toàn"""
   excel_sheets = None
   try:
     excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='openpyxl')
   except Exception:
     try:
-      excel_sheets = pd.read_excel(file_path, sheet_name=None)
-    except Exception as err:
-      raise Exception(f'Không thể đọc file Excel: {err}')
+      excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='xlrd')
+    except Exception:
+      try:
+        excel_sheets = pd.read_excel(file_path, sheet_name=None)
+      except Exception as err:
+        raise Exception(f'Không thể đọc file Excel: {err}')
 
   sheets_text_list = []
   for sheet_name, df in excel_sheets.items():
@@ -255,6 +278,7 @@ def chunk_text(text, max_chars=2000):
 
 
 def search_top_chunks(query, db, top_k=4):
+  """Hàm tìm kiếm tài liệu chuẩn xác dựa trên câu hỏi"""
   q_low = query.lower()
 
   active_day_patterns = []
@@ -348,7 +372,6 @@ def search_top_chunks(query, db, top_k=4):
     content = doc.get('noi_dung', '')
 
     title_lower = (title + ' ' + filename).lower()
-    # ⚡ CỘNG ĐIỂM RẤT CAO (+10 ĐIỂM/TỪ) NẾU TỪ KHÓA NẰM TRONG TÊN FILE (NHƯ TUẦN 14, 12A1)
     title_score = sum(10 for w in words if w in title_lower)
 
     category_boost = 0
@@ -370,7 +393,6 @@ def search_top_chunks(query, db, top_k=4):
       chunk_lower = chunk.lower()
       body_score = sum(2 for w in words if w in chunk_lower)
 
-      # ⚡ CỘNG ĐIỂM KHỚP THỨ (BẮT ĐƯỢC CẢ NĂM:, BA:, TƯ: TRONG FILE PDF)
       day_score = 0
       for pat in active_day_patterns:
         if re.search(pat, chunk_lower):
@@ -602,10 +624,8 @@ def ask():
           + '\n==================================='
       )
 
-  search_query = (
-      f'{question} {history_context[:150]}' if history_context else question
-  )
-  top_chunks = search_top_chunks(search_query, db, top_k=4)
+  # ⚡ TÌM KIẾM TRỰC TIẾP THEO CÂU HỎI MỚI (TRÁNH LÀM LOÃNG TỪ KHÓA BỞI LỊCH SỬ)
+  top_chunks = search_top_chunks(question, db, top_k=4)
 
   if not top_chunks:
     return jsonify({
@@ -637,7 +657,7 @@ def ask():
   primary_source = ' | '.join(unique_sources)
   primary_file_url = unique_files if unique_files else None
 
-  # ⚡ PROMPT GIÚP GEMINI ĐỌC HIỂU ĐÚNG ĐỊNH DẠNG PDF TKB
+  # ⚡ PROMPT GIÚP GEMINI ĐỌC VÀ ĐỐI SOÁT CHÍNH XÁC Ô BẢNG TKB
   prompt = f"""Bạn là Trợ lý AI học đường thân thiện, chính xác của trường THPT.
 Nhiệm vụ của bạn là giải đáp thắc mắc cho học sinh dựa trên dữ liệu văn bản chính thức và LỊCH SỬ HỘI THOẠI bên dưới.
 
@@ -653,11 +673,11 @@ Yêu cầu bắt buộc khi trả lời:
 1. Xưng hô thân thiện ('mình' và 'bạn').
 2. NÓI NỐI TIẾP VÀ HIỂU TỪ THAY THẾ:
    - Nếu học sinh dùng các từ chỉ định như "lớp đó", "thứ đó", "nó", "thầy đó", "môn đó", hãy đối soát với LỊCH SỬ HỘI THOẠI để xác định chính xác đối tượng được hỏi.
-3. QUY ĐỔI VÀ NHẬN BIẾT ĐÍCH XÁC TÊN THỨ TRONG TKB PDF:
-   - Các từ viết tắt "HAI:", "BA:", "TƯ:", "NĂM:", "SÁU:", "BẢY:" lần lượt tương ứng với Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7.
-   - Ví dụ trong dữ liệu: "PHÒNG: P.7 ... NĂM: Toán 12A1 (tiết 2,3) Thầy Dự" -> Thứ 5 lớp 12A1 học môn Toán tại Phòng P.7 (tiết 2,3) với Thầy Dự.
-   - Học sinh hỏi "Thứ 5" hay "Thứ năm" thì ĐỀU CÓ NGHĨA LÀ MỘT. Hãy tìm các thông tin tương ứng với "NĂM:" hoặc "Thứ 5" / "Thứ Năm".
-4. Trích xuất chính xác các tiết học, phòng học, giáo viên từ dữ liệu. Trình bày bằng gạch đầu dòng ngắn gọn, rõ ràng.
+3. ĐỐI SOÁT CHÍNH XÁC TỪNG CẶP [PHÒNG] VÀ [THỨ] TRONG DỮ LIỆU TKB:
+   - Dữ liệu dạng: "[Phòng P.7] | [Thứ: BA] -> Toán 12A3 (tiết 2,3) Cô Hương" nghĩa là: Phòng P.7 vào Thứ Ba học môn Toán 12A3 (tiết 2,3) do Cô Hương dạy.
+   - Các từ viết tắt "HAI:", "BA:", "TƯ:", "NĂM:", "SÁU:", "BẢY:" tương ứng là Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7.
+   - Học sinh hỏi "Thứ 5" hay "Thứ năm" thì tìm đúng dòng chứa "[Thứ: NĂM:]" hoặc "[Thứ: Thứ 5]".
+4. Không đoán mò hay tự ghép thông tin giữa các phòng khác nhau. Chỉ trích xuất đúng dòng thông tin có trong dữ liệu. Trình bày bằng gạch đầu dòng rõ ràng, mạch lạc.
 """
 
   try:
