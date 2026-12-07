@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import os
 import re
+import unicodedata
 import warnings
 from docx import Document
 from dotenv import load_dotenv
@@ -41,14 +42,14 @@ GITHUB_TOKEN = os.getenv('GITHUB_TOKEN')
 GITHUB_REPO = os.getenv('GITHUB_REPO')
 GITHUB_BRANCH = os.getenv('GITHUB_BRANCH', 'main')
 
-# QUY TẮC ĐỒNG BỘ THỨ (CHỮ & SỐ)
+# QUY TẮC ĐỒNG BỘ THỨ (BỔ SUNG CÁC TỪ VIẾT TẮT TRONG PDF: HAI:, BA:, TƯ:, NĂM:, SÁU:, BẢY:)
 DAY_PATTERNS = [
-    (r'thứ\s*hai|\bthứ\s*2\b|\bt2\b', 'Thứ 2 / Thứ Hai'),
-    (r'thứ\s*ba|\bthứ\s*3\b|\bt3\b', 'Thứ 3 / Thứ Ba'),
-    (r'thứ\s*tư|\bthứ\s*bốn|\bthứ\s*4\b|\bt4\b', 'Thứ 4 / Thứ Tư'),
-    (r'thứ\s*năm|\bthứ\s*5\b|\bt5\b', 'Thứ 5 / Thứ Năm'),
-    (r'thứ\s*sáu|\bthứ\s*6\b|\bt6\b', 'Thứ 6 / Thứ Sáu'),
-    (r'thứ\s*bảy|\bthứ\s*7\b|\bt7\b', 'Thứ 7 / Thứ Bảy'),
+    (r'thứ\s*hai|\bthứ\s*2\b|\bt2\b|\bhai:\s*', 'Thứ 2 / Thứ Hai'),
+    (r'thứ\s*ba|\bthứ\s*3\b|\bt3\b|\bba:\s*', 'Thứ 3 / Thứ Ba'),
+    (r'thứ\s*tư|\bthứ\s*bốn|\bthứ\s*4\b|\bt4\b|\btư:\s*', 'Thứ 4 / Thứ Tư'),
+    (r'thứ\s*năm|\bthứ\s*5\b|\bt5\b|\bnăm:\s*', 'Thứ 5 / Thứ Năm'),
+    (r'thứ\s*sáu|\bthứ\s*6\b|\bt6\b|\bsáu:\s*', 'Thứ 6 / Thứ Sáu'),
+    (r'thứ\s*bảy|\bthứ\s*7\b|\bt7\b|\bbảy:\s*', 'Thứ 7 / Thứ Bảy'),
     (r'chủ\s*nhật|\bcn\b', 'Chủ Nhật'),
 ]
 
@@ -110,35 +111,38 @@ def push_to_github(file_path_in_repo, content_bytes, commit_message):
 
 
 def parse_pdf_safely(file_path):
-  """Duỗi phẳng bảng PDF: Tách riêng từng cặp [Tiết/Lớp] - [Thứ/Cột] - [Môn học]"""
+  """Đọc PDF: Tự động đính kèm tên file vào nội dung để giữ chữ 'Tuần 14'"""
   extracted_lines = []
+  filename = os.path.basename(file_path)
+
+  # Luôn chèn tên file làm dòng đầu tiên để giữ từ khóa "tuần 14", "ôn thi"
+  extracted_lines.append(f'THÔNG TIN TỆP: {filename}')
+
   try:
     import pdfplumber
 
     with pdfplumber.open(file_path) as pdf:
       for page in pdf.pages:
+        page_text = page.extract_text()
+        if page_text:
+          extracted_lines.append(page_text.strip())
+
         tables = page.extract_tables()
         if tables:
           for table in tables:
             if not table or len(table) < 2:
               continue
-
-            raw_headers = table[0]
-            headers = []
-            last_h = 'Thông tin'
-            for h in raw_headers:
-              h_clean = str(h).strip().replace('\n', ' ') if h else ''
-              if h_clean:
-                last_h = h_clean
-              headers.append(last_h)
-
+            raw_headers = table
+            headers = [
+                str(h).strip().replace('\n', ' ') if h else ''
+                for h in raw_headers
+            ]
             for row in table[1:]:
               if not row:
                 continue
               row_label = (
-                  str(row[0]).strip().replace('\n', ' ') if row[0] else ''
+                  str(row).strip().replace('\n', ' ') if row else ''
               )
-
               for col_idx in range(1, len(row)):
                 val = (
                     str(row[col_idx]).strip().replace('\n', ' ')
@@ -157,33 +161,27 @@ def parse_pdf_safely(file_path):
                       if col_idx < len(headers)
                       else f'Cột {col_idx+1}'
                   )
-                  if row_label:
-                    extracted_lines.append(f'{col_name} -> {row_label}: {val}')
-                  else:
-                    extracted_lines.append(f'{col_name}: {val}')
-        else:
-          text = page.extract_text()
-          if text:
-            extracted_lines.append(text)
+                  extracted_lines.append(f'{col_name} -> {row_label}: {val}')
   except Exception as e:
     print(f'Lỗi đọc pdfplumber: {e}')
 
-  if not extracted_lines:
+  if len(extracted_lines) <= 1:
     try:
       reader = PdfReader(file_path)
       pdf_text = [
           p.extract_text().strip() for p in reader.pages if p.extract_text()
       ]
       if pdf_text:
-        extracted_lines = pdf_text
+        extracted_lines.extend(pdf_text)
     except Exception as err:
-      print(f'Lỗi đọc bằng pypdf: {err}')
+      print(f'Lỗi đọc pypdf: {err}')
 
-  return '\n'.join(extracted_lines)
+  raw_result = '\n'.join(extracted_lines)
+  return unicodedata.normalize('NFC', raw_result)
 
 
 def parse_excel_safely(file_path):
-  """Duỗi phẳng ma trận bảng Excel thành từng dòng Thứ - Tiết độc lập"""
+  """Duỗi phẳng ma trận bảng Excel"""
   excel_sheets = None
   try:
     excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='openpyxl')
@@ -191,21 +189,28 @@ def parse_excel_safely(file_path):
     try:
       excel_sheets = pd.read_excel(file_path, sheet_name=None)
     except Exception as err:
-      raise Exception(f'Không thể đọc file Excel. Chi tiết: {err}')
+      raise Exception(f'Không thể đọc file Excel: {err}')
 
   sheets_text_list = []
   for sheet_name, df in excel_sheets.items():
-    df = df.dropna(how='all')
+    df = df.dropna(how='all').dropna(axis=1, how='all')
     if df.empty:
       continue
 
-    sheet_header = f'=== BẢNG THỜI KHÓA BIỂU (Trang tính: {sheet_name}) ===\n'
-    headers = [str(c).strip() for c in df.columns]
     rows_formatted = []
+    headers = [str(c).strip() for c in df.columns]
 
     for _, row in df.iterrows():
       row_vals = row.values
       row_label = str(row_vals[0]).strip() if pd.notna(row_vals[0]) else ''
+
+      if 'THỜI KHÓA BIỂU' in row_label.upper() or row_label.lower() in [
+          'trống',
+          'nan',
+          'none',
+          '',
+      ]:
+        continue
 
       for h, val in zip(headers[1:], row_vals[1:]):
         val_str = str(val).strip() if pd.notna(val) else ''
@@ -214,18 +219,20 @@ def parse_excel_safely(file_path):
             'trống',
             'none',
             'null',
+            '',
             '[nghỉ / không có tiết]',
         ]:
-          rows_formatted.append(f'{h} -> {row_label}: {val_str}')
+          h_clean = h if 'Unnamed' not in h else 'Thông tin'
+          rows_formatted.append(f'{h_clean} -> {row_label}: {val_str}')
 
     if rows_formatted:
+      sheet_header = f'=== TKB TRANG TÍNH: {sheet_name} ===\n'
       sheets_text_list.append(sheet_header + '\n'.join(rows_formatted))
 
   return '\n\n'.join(sheets_text_list)
 
 
 def chunk_text(text, max_chars=2000):
-  """Chia văn bản thành các đoạn lớn (2000 ký tự) để giữ trọn vẹn ngữ cảnh"""
   paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
   chunks = []
   current_chunk = ''
@@ -248,10 +255,8 @@ def chunk_text(text, max_chars=2000):
 
 
 def search_top_chunks(query, db, top_k=4):
-  """Truy xuất các đoạn văn bản khớp nhất với câu hỏi (Hỗ trợ quy đổi đồng bộ Thứ)"""
   q_low = query.lower()
 
-  # 1. Nhận diện các Thứ được hỏi trong câu hỏi
   active_day_patterns = []
   for pat, label in DAY_PATTERNS:
     if re.search(pat, q_low):
@@ -286,6 +291,9 @@ def search_top_chunks(query, db, top_k=4):
       'xem',
       'biết',
       'giúp',
+      'mới nhất',
+      'mới',
+      'nhất',
   }
   raw_words = [w.lower() for w in re.findall(r'\w+', query) if len(w) > 1]
   words = [w for w in raw_words if w not in stop_words]
@@ -308,9 +316,11 @@ def search_top_chunks(query, db, top_k=4):
       'thi thử',
       'môn',
       'ôn thi',
+      'ôn tập',
       'tốt nghiệp',
       'tnthpt',
-      'ôn tập',
+      'tuần',
+      'lịch ôn',
   ]
   is_schedule_query = (
       any(k in q_low for k in schedule_keywords) or len(active_day_patterns) > 0
@@ -338,31 +348,29 @@ def search_top_chunks(query, db, top_k=4):
     content = doc.get('noi_dung', '')
 
     title_lower = (title + ' ' + filename).lower()
-    title_score = sum(3 for w in words if w in title_lower)
+    # ⚡ CỘNG ĐIỂM RẤT CAO (+10 ĐIỂM/TỪ) NẾU TỪ KHÓA NẰM TRONG TÊN FILE (NHƯ TUẦN 14, 12A1)
+    title_score = sum(10 for w in words if w in title_lower)
 
     category_boost = 0
     if is_schedule_query:
       if any(
-          k in q_low for k in ['ôn thi', 'tnthpt', 'tốt nghiệp', 'phụ đạo']
+          k in q_low
+          for k in ['ôn thi', 'tnthpt', 'tốt nghiệp', 'phụ đạo', 'tuần']
       ) and doc_cat in ['phu_dao', 'on_thi_tnthpt']:
-        category_boost = 8
+        category_boost = 10
       elif any(k in q_low for k in ['chính khóa', 'lớp']) and doc_cat == 'chinh_khoa':
-        category_boost = 8
+        category_boost = 10
       elif any(
           k in q_low for k in ['thể dục', 'gdqp', 'quốc phòng']
       ) and doc_cat == 'the_duc_gdqp':
-        category_boost = 8
-      elif any(
-          k in q_low for k in ['lịch thi', 'thi học kỳ', 'thi giữa kỳ']
-      ) and doc_cat == 'lich_thi':
-        category_boost = 8
+        category_boost = 10
 
     chunks = chunk_text(content)
     for chunk in chunks:
       chunk_lower = chunk.lower()
       body_score = sum(2 for w in words if w in chunk_lower)
 
-      # ⚡ CỘNG ĐIỂM ƯU TIÊN CAO (+20 ĐIỂM) NẾU ĐOẠN KHỚP VỚI THỨ ĐƯỢC HỎI (DÙ VIẾT BẰNG CHỮ HAY SỐ)
+      # ⚡ CỘNG ĐIỂM KHỚP THỨ (BẮT ĐƯỢC CẢ NĂM:, BA:, TƯ: TRONG FILE PDF)
       day_score = 0
       for pat in active_day_patterns:
         if re.search(pat, chunk_lower):
@@ -373,8 +381,7 @@ def search_top_chunks(query, db, top_k=4):
 
       total_score = title_score + category_boost + body_score + day_score
 
-      # Đảm bảo đoạn văn bản thực sự chứa từ khóa hoặc đúng Thứ cần tra cứu
-      if body_score > 0 or day_score > 0:
+      if body_score > 0 or day_score > 0 or title_score > 0:
         cat_tag = cat_labels.get(doc_cat, 'TÀI LIỆU')
         display_name = filename if filename else title
         scored_chunks.append({
@@ -390,7 +397,7 @@ def search_top_chunks(query, db, top_k=4):
   if scored_chunks:
     max_score = scored_chunks[0]['score']
     filtered_chunks = [
-        c for c in scored_chunks if c['score'] >= max_score * 0.4
+        c for c in scored_chunks if c['score'] >= max_score * 0.3
     ]
     return filtered_chunks[:top_k]
 
@@ -497,7 +504,6 @@ def upload_file():
         400,
     )
 
-  # TỰ ĐỘNG LẤY THỜI GIAN NẠP FILE THỰC TẾ
   now_str = datetime.now().strftime('%d/%m/%Y %H:%M')
   time_match = re.search(
       r'(ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?|từ\s+ngày.*?đến\s+ngày.*?\d{4}|tháng\s+\d{1,2}\s+năm\s+\d{4})',
@@ -558,6 +564,7 @@ def upload_file():
 def ask():
   req = request.get_json(silent=True) or {}
   question = req.get('question', '').strip()
+  history = req.get('history', [])
 
   if not question:
     return jsonify({
@@ -577,7 +584,28 @@ def ask():
         'file_url': None,
     })
 
-  top_chunks = search_top_chunks(question, db, top_k=4)
+  history_context = ''
+  if history:
+    history_str_list = []
+    for item in history[-6:]:
+      role_name = 'Học sinh' if item.get('role') == 'user' else 'Trợ lý AI'
+      text_clean = (
+          re.sub(r'<[^>]+>', '', item.get('text', ''))
+          .replace('\n', ' ')
+          .strip()[:200]
+      )
+      history_str_list.append(f'{role_name}: {text_clean}')
+    if history_str_list:
+      history_context = (
+          '=== LỊCH SỬ HỘI THOẠI VỪA DIỄN RA ===\n'
+          + '\n'.join(history_str_list)
+          + '\n==================================='
+      )
+
+  search_query = (
+      f'{question} {history_context[:150]}' if history_context else question
+  )
+  top_chunks = search_top_chunks(search_query, db, top_k=4)
 
   if not top_chunks:
     return jsonify({
@@ -609,26 +637,27 @@ def ask():
   primary_source = ' | '.join(unique_sources)
   primary_file_url = unique_files if unique_files else None
 
+  # ⚡ PROMPT GIÚP GEMINI ĐỌC HIỂU ĐÚNG ĐỊNH DẠNG PDF TKB
   prompt = f"""Bạn là Trợ lý AI học đường thân thiện, chính xác của trường THPT.
-Nhiệm vụ của bạn là giải đáp thắc mắc cho học sinh dựa trên các thông tin văn bản, thời khóa biểu và kế hoạch chính thức dưới đây.
+Nhiệm vụ của bạn là giải đáp thắc mắc cho học sinh dựa trên dữ liệu văn bản chính thức và LỊCH SỬ HỘI THOẠI bên dưới.
+
+{history_context if history_context else ""}
 
 === DỮ LIỆU THAM KHẢO ===
 {combined_context}
 ========================
 
-Câu hỏi của học sinh: "{question}"
+Câu hỏi mới nhất của học sinh: "{question}"
 
 Yêu cầu bắt buộc khi trả lời:
 1. Xưng hô thân thiện ('mình' và 'bạn').
-2. QUY ĐỔI TƯƠNG ĐƯƠNG TÊN THỨ:
-   - "Thứ 2" = "Thứ Hai", "Thứ 3" = "Thứ Ba", "Thứ 4" = "Thứ Tư", "Thứ 5" = "Thứ Năm", "Thứ 6" = "Thứ Sáu", "Thứ 7" = "Thứ Bảy".
-   - Học sinh hỏi "Thứ 5" hay "Thứ năm" thì ĐỀU CÓ NGHĨA LÀ MỘT. Hãy tìm toàn bộ thông tin môn học của Thứ 5 / Thứ Năm trong dữ liệu.
-3. NGUYÊN TẮC XỬ LÝ THỜI KHÓA BIỂU / LỊCH HỌC / LỊCH ÔN THI:
-   - Trích xuất chính xác các tiết học CÓ MÔN HỌC THỰC TẾ của đúng LỚP và THỨ được hỏi trong dữ liệu.
-   - Chỉ trả lời các tiết học thuộc ĐÚNG THỨ mà học sinh hỏi. Tuyệt đối KHÔNG đưa môn của các Thứ khác vào câu trả lời.
-   - Trình bày rõ ràng theo từng tiết (Tiết 1, Tiết 2, Tiết 3...). Không liệt kê tiết nghỉ hay ô rỗng.
-4. Trình bày danh sách tiết học bằng gạch đầu dòng ngắn gọn, rõ ràng.
-5. Nếu dữ liệu không ghi tên giáo viên, chỉ cần liệt kê tên Môn học, tuyệt đối không tự đoán tên giáo viên.
+2. NÓI NỐI TIẾP VÀ HIỂU TỪ THAY THẾ:
+   - Nếu học sinh dùng các từ chỉ định như "lớp đó", "thứ đó", "nó", "thầy đó", "môn đó", hãy đối soát với LỊCH SỬ HỘI THOẠI để xác định chính xác đối tượng được hỏi.
+3. QUY ĐỔI VÀ NHẬN BIẾT ĐÍCH XÁC TÊN THỨ TRONG TKB PDF:
+   - Các từ viết tắt "HAI:", "BA:", "TƯ:", "NĂM:", "SÁU:", "BẢY:" lần lượt tương ứng với Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7.
+   - Ví dụ trong dữ liệu: "PHÒNG: P.7 ... NĂM: Toán 12A1 (tiết 2,3) Thầy Dự" -> Thứ 5 lớp 12A1 học môn Toán tại Phòng P.7 (tiết 2,3) với Thầy Dự.
+   - Học sinh hỏi "Thứ 5" hay "Thứ năm" thì ĐỀU CÓ NGHĨA LÀ MỘT. Hãy tìm các thông tin tương ứng với "NĂM:" hoặc "Thứ 5" / "Thứ Năm".
+4. Trích xuất chính xác các tiết học, phòng học, giáo viên từ dữ liệu. Trình bày bằng gạch đầu dòng ngắn gọn, rõ ràng.
 """
 
   try:
