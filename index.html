@@ -3,38 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trợ lý AI Học Đường - THPT Tam Giang</title>
-    <!-- Google Fonts & Font Awesome Icons -->
+    <title>Trợ Lý AI Học Đường - THPT Tam Giang</title>
+    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="[suspicious link removed]">
-    
     <style>
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
         body {
-            background-color: #f8fafc;
-            color: #0f172a;
+            background-color: #f1f5f9;
+            color: #1e293b;
             display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 12px;
         }
 
-        /* HEADER */
-        .app-header {
+        .chat-container {
+            width: 100%;
+            max-width: 850px;
+            height: 92vh;
             background: #ffffff;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 14px 24px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+            color: #ffffff;
+            padding: 16px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-            z-index: 10;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
         }
 
         .header-brand {
@@ -43,662 +53,608 @@
             gap: 12px;
         }
 
-        .brand-icon {
-            width: 42px;
-            height: 42px;
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            color: #ffffff;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.3rem;
-            box-shadow: 0 3px 6px rgba(37, 99, 235, 0.25);
-        }
-
-        .brand-text h1 {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: #1e293b;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .brand-text p {
-            font-size: 0.78rem;
-            color: #64748b;
-        }
-
-        .header-actions .admin-link {
-            text-decoration: none;
-            color: #334155;
-            font-size: 0.85rem;
-            font-weight: 600;
-            padding: 8px 14px;
-            border-radius: 8px;
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .header-actions .admin-link:hover {
-            background: #e2e8f0;
-            color: #1e293b;
-        }
-
-        /* KHUNG CHÁT */
-        .chat-container {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            max-width: 900px;
-            width: 100%;
-            margin: 0 auto;
-        }
-
-        .message-row {
-            display: flex;
-            gap: 12px;
-            width: 100%;
-        }
-
-        .message-row.user {
-            justify-content: flex-end;
-        }
-
-        .avatar {
-            width: 38px;
-            height: 38px;
+        .header-avatar {
+            width: 44px;
+            height: 44px;
             border-radius: 50%;
+            background: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.1rem;
+            color: #0f766e;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
             flex-shrink: 0;
         }
 
-        .message-row.bot .avatar {
-            background: linear-gradient(135deg, #2563eb, #3b82f6);
-            color: #ffffff;
-            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+        .header-title h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.2px;
         }
 
-        .message-row.user .avatar {
-            background: #e2e8f0;
-            color: #475569;
-        }
-
-        .bubble {
-            max-width: 82%;
-            padding: 14px 18px;
-            border-radius: 16px;
-            font-size: 0.95rem;
-            line-height: 1.6;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-
-        .message-row.bot .bubble {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            color: #1e293b;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-            border-top-left-radius: 4px;
-        }
-
-        .message-row.user .bubble {
-            background: #2563eb;
-            color: #ffffff;
-            border-top-right-radius: 4px;
-        }
-
-        /* NGUỒN VĂN BẢN VÀ THAO TÁC SẢN PHẨM */
-        .source-box {
-            margin-top: 12px;
-            padding-top: 10px;
-            border-top: 1px dashed #cbd5e1;
-            font-size: 0.83rem;
-            color: #64748b;
-        }
-
-        .action-btns {
+        .header-title p {
+            font-size: 12px;
+            opacity: 0.9;
             display: flex;
-            gap: 8px;
-            margin-top: 10px;
-            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
         }
 
-        .btn-action {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            color: #334155;
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.8rem;
-            font-weight: 500;
-            cursor: pointer;
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+        }
+
+        .admin-link-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-
-        .btn-action:hover {
-            background: #2563eb;
+            background: rgba(255, 255, 255, 0.15);
             color: #ffffff;
-            border-color: #2563eb;
-        }
-
-        /* NÚT GỢI Ý NHANH (FAQ CHIPS) */
-        .chips-wrapper {
-            max-width: 900px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 0 20px 10px 20px;
-            display: flex;
-            gap: 8px;
-            overflow-x: auto;
-            white-space: nowrap;
-        }
-
-        .chips-wrapper::-webkit-scrollbar {
-            height: 4px;
-        }
-
-        .chips-wrapper::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-
-        .chip-btn {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            color: #334155;
+            text-decoration: none;
             padding: 8px 14px;
-            border-radius: 20px;
-            font-size: 0.84rem;
+            border-radius: 12px;
+            font-size: 13px;
             font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            backdrop-filter: blur(4px);
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
         }
 
-        .chip-btn:hover {
-            border-color: #2563eb;
-            color: #2563eb;
-            background: #eff6ff;
+        .admin-link-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
             transform: translateY(-1px);
         }
 
-        /* KHUNG NHẬP DỮ LIỆU (FOOTER) */
-        .input-area {
-            background: #ffffff;
-            border-top: 1px solid #e2e8f0;
-            padding: 14px 20px;
-            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.02);
+        .chat-box {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background-color: #f8fafc;
         }
 
-        .input-box {
-            max-width: 900px;
-            margin: 0 auto;
+        .message {
+            max-width: 82%;
+            display: flex;
+            flex-direction: column;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .user-message { align-self: flex-end; }
+        .bot-message { align-self: flex-start; }
+
+        .message-content {
+            padding: 14px 18px;
+            border-radius: 18px;
+            font-size: 14.5px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .user-message .message-content {
+            background-color: #0d9488;
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot-message .message-content {
+            background-color: #ffffff;
+            color: #0f172a;
+            border: 1px solid #e2e8f0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-content strong { color: #0f766e; }
+        .user-message .message-content strong { color: #ffffff; }
+
+        .message-source {
+            font-size: 11.5px;
+            color: #64748b;
+            margin-top: 6px;
+            padding: 0 4px;
+        }
+
+        .message-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: #334155;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover {
+            background: #ccfbf1;
+            border-color: #0d9488;
+            color: #0f766e;
+            transform: translateY(-1px);
+        }
+
+        .quick-topics-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 10px 16px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .topic-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #334155;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .topic-chip svg {
+            width: 18px;
+            height: 18px;
+            color: #0d9488;
+            flex-shrink: 0;
+        }
+
+        .topic-chip:hover {
+            background: #ccfbf1;
+            border-color: #0d9488;
+            color: #0f766e;
+            transform: translateY(-1px);
+        }
+
+        .input-container {
+            padding: 12px 16px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
             display: flex;
             align-items: center;
             gap: 10px;
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 28px;
-            padding: 6px 12px 6px 18px;
-            transition: all 0.2s;
         }
 
-        .input-box:focus-within {
-            border-color: #2563eb;
-            background: #ffffff;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-        }
-
-        .input-box input {
+        .input-wrapper {
             flex: 1;
+            display: flex;
+            align-items: center;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 25px;
+            padding: 4px 16px;
+        }
+
+        .input-wrapper input {
+            width: 100%;
             border: none;
+            outline: none;
             background: transparent;
-            outline: none;
-            font-size: 0.95rem;
+            padding: 10px 0;
+            font-size: 14.5px;
             color: #0f172a;
-            padding: 8px 0;
         }
 
-        /* NÚT MICROPHONE VÀ HIỆU ỨNG ĐỔI MÀU GHI ÂM */
-        .btn-mic {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #475569;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            outline: none;
-            flex-shrink: 0;
-            font-size: 1rem;
-        }
-
-        .btn-mic:hover {
-            background: #f1f5f9;
-            color: #1e293b;
-        }
-
-        /* HIỆU ỨNG GHI ÂM NHẤP NHÁY MÀU ĐỎ SẪM (.recording) */
-        .btn-mic.recording {
-            background: linear-gradient(135deg, #ef4444, #dc2626) !important;
-            color: #ffffff !important;
-            border-color: #ef4444 !important;
-            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-            animation: pulse-red 1.2s infinite cubic-bezier(0.66, 0, 0, 1);
-        }
-
-        @keyframes pulse-red {
-            0% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-            }
-            70% {
-                transform: scale(1.08);
-                box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
-            }
-            100% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-            }
-        }
-
-        .btn-send {
-            width: 40px;
-            height: 40px;
+        .btn-round {
+            width: 42px;
+            height: 42px;
             border-radius: 50%;
             border: none;
-            background: #2563eb;
-            color: #ffffff;
+            outline: none;
+            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.2s ease;
             flex-shrink: 0;
-            font-size: 0.95rem;
         }
 
-        .btn-send:hover {
-            background: #1d4ed8;
+        #mic-btn {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
         }
 
-        /* LOADING ANIMATION */
+        #mic-btn:hover {
+            background: #e2e8f0;
+            color: #0f766e;
+        }
+
+        #mic-btn.recording {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #dc2626;
+            animation: pulse-mic 0.8s infinite alternate;
+        }
+
+        #send-btn {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+            color: #ffffff;
+        }
+
+        @keyframes pulse-mic {
+            from { transform: scale(1); }
+            to { transform: scale(1.15); }
+        }
+
         .typing-indicator {
             display: flex;
-            align-items: center;
             gap: 4px;
-            padding: 4px 8px;
+            padding: 12px 16px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            width: fit-content;
         }
 
         .typing-dot {
-            width: 6px;
-            height: 6px;
-            background: #94a3b8;
+            width: 8px;
+            height: 8px;
+            background: #0d9488;
             border-radius: 50%;
-            animation: typing 1.4s infinite ease-in-out;
+            animation: bounce 1.4s infinite ease-in-out both;
         }
 
-        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
-        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
 
-        @keyframes typing {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-4px); }
-        }
-
-        @media (max-width: 640px) {
-            .app-header { padding: 10px 16px; }
-            .chat-container { padding: 14px; }
-            .bubble { max-width: 88%; font-size: 0.9rem; }
-            .chips-wrapper { padding: 0 14px 8px 14px; }
-            .input-area { padding: 10px 14px; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
         }
     </style>
 </head>
 <body>
 
-    <!-- APP HEADER -->
-    <header class="app-header">
-        <div class="header-brand">
-            <div class="brand-icon">
-                🎓
+    <div class="chat-container">
+        <!-- HEADER -->
+        <div class="chat-header">
+            <div class="header-brand">
+                <div class="header-avatar">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                        <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                    </svg>
+                </div>
+                <div class="header-title">
+                    <h1>Trợ Lý AI Học Đường</h1>
+                    <p><span class="status-dot"></span> Trường THPT Tam Giang • Trực tuyến</p>
+                </div>
             </div>
-            <div class="brand-text">
-                <h1>Trợ Lý AI Học Đường ✨</h1>
-                <p>Hệ thống hỗ trợ thông tin THPT Tam Giang 🏫</p>
-            </div>
-        </div>
-        <div class="header-actions">
-            <a href="/admin" class="admin-link">
-                🔐 Cổng Giáo Viên
+            <a href="/admin" class="admin-link-btn" title="Vào trang quản trị tài liệu">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.5 19.5 15.4 17.4a4.5 4.5 0 0 1-6.3-6.3l6.3-6.3a4.5 4.5 0 0 1 6.3 6.3l-2.1 2.1"/>
+                    <path d="M16 11l2 2"/>
+                </svg>
+                <span>Cổng Admin</span>
             </a>
         </div>
-    </header>
 
-    <!-- CHAT CONTAINER -->
-    <main class="chat-container" id="chatContainer">
-        <!-- Tin nhắn chào mừng mặc định với các sticker sinh động -->
-        <div class="message-row bot">
-            <div class="avatar">🤖</div>
-            <div class="bubble">
-👋 Chào bạn! Mình là Trợ lý AI học đường của nhà trường. ✨
-
-Bạn có thể hỏi mình về các thông tin tra cứu như:
-• 📘 **Thời khóa biểu chính khóa**
-• 🎓 **Lịch ôn thi tốt nghiệp THPT**
-• ⚽ **Lịch học Thể dục & GDQP**
-• 📝 **Lịch thi & kiểm tra học kỳ**
-• 🚴 **Quy định An toàn giao thông**
-• 📋 **Kế hoạch chung của nhà trường**
-
-Chúc bạn có một ngày học tập thật hiệu quả nhé! 🌟
+        <!-- KHUNG CHAT -->
+        <div class="chat-box" id="chat-box">
+            <div class="message bot-message">
+                <div class="message-content">
+                    Chào bạn! Mình là <strong>Trợ lý AI Học đường</strong> của Trường THPT Tam Giang 👋<br>
+                    Mình có thể giúp bạn tra cứu nhanh <strong>Thời khóa biểu</strong>, <strong>Lịch ôn thi TNTHPT</strong>, <strong>Kế hoạch nhà trường</strong> và các quy định an toàn học đường.<br><br>
+                    Bạn có thể chọn nút gợi ý nhanh bên dưới hoặc gõ/bấm micro để hỏi mình nhé!
+                </div>
             </div>
         </div>
-    </main>
 
-    <!-- FAQ QUICK CHIPS (NÚT GỢI Ý NHANH KÈM STICKER) -->
-    <div class="chips-wrapper">
-        <button class="chip-btn" onclick="askQuick('Thời khóa biểu chính khóa tuần này')">
-            📘 TKB Chính khóa
-        </button>
-        <button class="chip-btn" onclick="askQuick('Lịch ôn thi tốt nghiệp THPT mới nhất')">
-            🎓 Lịch ôn thi TNTHPT
-        </button>
-        <button class="chip-btn" onclick="askQuick('Lịch học Thể dục và Quốc phòng')">
-            ⚽ Thể dục & GDQP
-        </button>
-        <button class="chip-btn" onclick="askQuick('Lịch thi và kiểm tra học kỳ')">
-            📝 Lịch thi học kỳ
-        </button>
-        <button class="chip-btn" onclick="askQuick('Quy định an toàn giao thông học sinh')">
-            🚴 An toàn giao thông
-        </button>
-    </div>
-
-    <!-- INPUT AREA -->
-    <footer class="input-area">
-        <div class="input-box">
-            <input type="text" id="questionInput" placeholder="Nhập câu hỏi của bạn tại đây..." onkeypress="handleKeyPress(event)" autocomplete="off">
-            
-            <!-- NÚT MICROPHONE -->
-            <button class="btn-mic" id="micBtn" onclick="startVoiceInput()" title="Nói để nhập câu hỏi">
-                🎙️
+        <!-- THANH NÚT GỢI Ý NHANH -->
+        <div class="quick-topics-bar">
+            <button class="topic-chip" onclick="sendQuickQuery('Cho xin thời khóa biểu khối chiều hôm nay')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Thời khóa biểu</span>
             </button>
-            
-            <!-- NÚT GỬI CÂU HỎI -->
-            <button class="btn-send" onclick="askQuestion()" title="Gửi câu hỏi">
-               👆
+
+            <button class="topic-chip" onclick="sendQuickQuery('Cho xin lịch ôn thi tốt nghiệp THPT mới nhất')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                    <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                </svg>
+                <span>Lịch ôn thi TNTHPT</span>
+            </button>
+
+            <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch hoạt động tháng này của trường')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Kế hoạch trường</span>
+            </button>
+
+            <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch phòng chống bạo lực học đường')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span>An toàn học đường</span>
+            </button>
+
+            <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch tuyên truyền an toàn giao thông')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <span>An toàn giao thông</span>
             </button>
         </div>
-    </footer>
 
-    <!-- JAVASCRIPT LOGIC XỬ LÝ CHÁT, MICRO VÀ ÂM THẠNH -->
+        <!-- Ô NHẬP LIỆU -->
+        <div class="input-container">
+            <!-- Nút Ghi Âm Giọng Nói (Bật / Tắt chuẩn) -->
+            <button id="mic-btn" class="btn-round" onclick="toggleVoiceRecognition()" title="Bấm để BẬT / TẮT micro">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="23"/>
+                    <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+            </button>
+
+            <div class="input-wrapper">
+                <input type="text" id="user-input" placeholder="Nhập câu hỏi hoặc bấm Micro để nói..." onkeydown="if(event.key==='Enter') askQuestion()">
+            </div>
+
+            <!-- Nút Gửi Câu Hỏi -->
+            <button id="send-btn" class="btn-round" onclick="askQuestion()" title="Gửi câu hỏi">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"/>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
     <script>
-        const chatContainer = document.getElementById('chatContainer');
-        const questionInput = document.getElementById('questionInput');
-        const micBtn = document.getElementById('micBtn');
+        let chatHistory = [];
+        let recognition = null;
+        let isRecording = false;
 
-        // 1. TỰ ĐỘNG CUỘN XUỐNG DƯỚI KHUNG CHÁT
         function scrollToBottom() {
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+            const chatBox = document.getElementById('chat-box');
+            chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        // 2. XỬ LÝ PHÍM ENTER
-        function handleKeyPress(event) {
-            if (event.key === 'Enter') {
-                askQuestion();
+        function formatMarkdown(text) {
+            if (!text) return '';
+            let formatted = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n/g, '<br>');
+            return formatted;
+        }
+
+        function appendMessage(sender, text, source = null, fileUrls = null) {
+            const chatBox = document.getElementById('chat-box');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender}-message`;
+
+            let htmlContent = `<div class="message-content">${formatMarkdown(text)}`;
+
+            if (sender === 'bot') {
+                let actionsHtml = '<div class="message-actions">';
+
+                // NÚT ĐỌC CÂU TRẢ LỜI
+                actionsHtml += `
+                    <button class="action-btn" onclick="speakText(this)" title="Đọc câu trả lời">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                        </svg>
+                        <span>Đọc câu trả lời</span>
+                    </button>
+                `;
+
+                // NÚT XEM VĂN BẢN GỐC
+                if (fileUrls && fileUrls.length > 0) {
+                    fileUrls.forEach(url => {
+                        actionsHtml += `
+                            <a href="${url}" target="_blank" class="action-btn" title="Xem văn bản gốc">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                                </svg>
+                                <span>Xem văn bản gốc</span>
+                            </a>
+                        `;
+                    });
+                }
+
+                actionsHtml += '</div>';
+                htmlContent += actionsHtml;
             }
+
+            htmlContent += `</div>`;
+
+            if (source) {
+                htmlContent += `<div class="message-source">📌 Nguồn: ${source}</div>`;
+            }
+
+            msgDiv.innerHTML = htmlContent;
+            chatBox.appendChild(msgDiv);
+            scrollToBottom();
         }
 
-        // 3. NÚT GỢI Ý NHANH
-        function askQuick(text) {
-            questionInput.value = text;
-            askQuestion();
+        function showTypingIndicator() {
+            const chatBox = document.getElementById('chat-box');
+            const indicatorDiv = document.createElement('div');
+            indicatorDiv.className = 'message bot-message';
+            indicatorDiv.id = 'typing-indicator-msg';
+            indicatorDiv.innerHTML = `
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            chatBox.appendChild(indicatorDiv);
+            scrollToBottom();
         }
 
-        // 4. GỬI CÂU HỎI TỚI SERVER FLASK (/ask)
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator-msg');
+            if (indicator) indicator.remove();
+        }
+
         async function askQuestion() {
-            const question = questionInput.value.trim();
+            const inputField = document.getElementById('user-input');
+            const question = inputField.value.trim();
             if (!question) return;
 
-            // Hiển thị tin nhắn người dùng
-            appendMessage('user', question);
-            questionInput.value = '';
+            if (isRecording && recognition) {
+                recognition.stop();
+            }
 
-            // Hiển thị hiệu ứng AI đang suy nghĩ
-            const loadingId = appendLoading();
-            scrollToBottom();
+            appendMessage('user', question);
+            inputField.value = '';
+
+            chatHistory.push({ role: 'user', text: question });
+            showTypingIndicator();
 
             try {
                 const response = await fetch('/ask', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: question })
+                    body: JSON.stringify({ question: question, history: chatHistory })
                 });
 
                 const data = await response.json();
-                removeLoading(loadingId);
+                removeTypingIndicator();
 
-                // Hiển thị câu trả lời của AI
-                appendMessage('bot', data.answer, data.source, data.file_url);
-
+                if (data.answer) {
+                    appendMessage('bot', data.answer, data.source, data.file_url);
+                    chatHistory.push({ role: 'model', text: data.answer });
+                } else {
+                    appendMessage('bot', 'Xin lỗi bạn, hệ thống đang gặp gián đoạn nhỏ. Bạn vui lòng thử lại sau nhé!');
+                }
             } catch (error) {
-                console.error("Lỗi khi gửi câu hỏi:", error);
-                removeLoading(loadingId);
-                appendMessage('bot', 'Rất tiếc, đã xảy ra lỗi kết nối với máy chủ. Vui lòng thử lại sau nhé! 😅');
+                removeTypingIndicator();
+                console.error('Error:', error);
+                appendMessage('bot', 'Không thể kết nối đến máy chủ. Bạn kiểm tra lại kết nối mạng nhé!');
             }
-            scrollToBottom();
         }
 
-        // 5. THÊM TIN NHẮN VÀO KHUNG CHÁT
-        function appendMessage(role, text, source = null, fileUrls = null) {
-            const row = document.createElement('div');
-            row.className = `message-row ${role}`;
+        function sendQuickQuery(text) {
+            document.getElementById('user-input').value = text;
+            askQuestion();
+        }
 
-            const avatar = document.createElement('div');
-            avatar.className = 'avatar';
-            avatar.innerHTML = role === 'bot' ? '🤖' : '👤';
+        function speakText(btn) {
+            const msgContent = btn.closest('.message-content');
+            const textToSpeak = msgContent.cloneNode(true);
+            const actionsDiv = textToSpeak.querySelector('.message-actions');
+            if (actionsDiv) actionsDiv.remove();
 
-            const bubble = document.createElement('div');
-            bubble.className = 'bubble';
-            
-            // Format Markdown cơ bản (In đậm, Xuลง dòng)
-            let formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-            bubble.innerHTML = formattedText;
+            const cleanText = textToSpeak.innerText.trim();
 
-            // Nếu có nguồn tài liệu đính kèm
-            if (role === 'bot' && (source || fileUrls)) {
-                const sourceBox = document.createElement('div');
-                sourceBox.className = 'source-box';
-
-                if (source) {
-                    sourceBox.innerHTML += `<div><strong>📌 Nguồn:</strong> ${source}</div>`;
-                }
-
-                const actionBtns = document.createElement('div');
-                actionBtns.className = 'action-btns';
-
-                // Nút Đọc câu trả lời bằng Âm thanh
-                const speakBtn = document.createElement('button');
-                speakBtn.className = 'btn-action';
-                speakBtn.innerHTML = '🔊 Đọc câu trả lời';
-                speakBtn.onclick = () => speakText(text);
-                actionBtns.appendChild(speakBtn);
-
-                // Nút Xem văn bản gốc (nếu có URL file)
-                if (fileUrls && fileUrls.length > 0) {
-                    fileUrls.forEach(url => {
-                        const fileLink = document.createElement('a');
-                        fileLink.className = 'btn-action';
-                        fileLink.href = url;
-                        fileLink.target = '_blank';
-                        fileLink.innerHTML = '📄 Xem văn bản gốc';
-                        actionBtns.appendChild(fileLink);
-                    });
-                }
-
-                sourceBox.appendChild(actionBtns);
-                bubble.appendChild(sourceBox);
-            }
-
-            if (role === 'user') {
-                row.appendChild(bubble);
-                row.appendChild(avatar);
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.lang = 'vi-VN';
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
             } else {
-                row.appendChild(avatar);
-                row.appendChild(bubble);
+                alert('Trình duyệt của bạn chưa hỗ trợ tính năng đọc giọng nói!');
             }
-
-            chatContainer.appendChild(row);
-            scrollToBottom();
         }
 
-        // 6. HIỆU ỨNG TYPING LOADING
-        function appendLoading() {
-            const id = 'loading-' + Date.now();
-            const row = document.createElement('div');
-            row.className = 'message-row bot';
-            row.id = id;
+        function toggleVoiceRecognition() {
+            const micBtn = document.getElementById('mic-btn');
+            const userInput = document.getElementById('user-input');
 
-            row.innerHTML = `
-                <div class="avatar">🤖</div>
-                <div class="bubble">
-                    <div class="typing-indicator">
-                        <div class="typing-dot"></div>
-                        <div class="typing-dot"></div>
-                        <div class="typing-dot"></div>
-                    </div>
-                </div>
-            `;
-            chatContainer.appendChild(row);
-            return id;
-        }
-
-        function removeLoading(id) {
-            const elem = document.getElementById(id);
-            if (elem) elem.remove();
-        }
-
-
-        // =======================================================
-        // 🎙️ 7. XỬ LÝ MICROPHONE (Nhận diện giọng nói Tiếng Việt)
-        // =======================================================
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-        function startVoiceInput() {
-            if (!SpeechRecognition) {
-                alert("Trình duyệt của bạn chưa hỗ trợ nhận dạng giọng nói. Vui lòng sử dụng Google Chrome hoặc Safari mới nhất!");
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('Trình duyệt chưa hỗ trợ nhận diện giọng nói. Bạn hãy thử dùng Google Chrome nhé!');
                 return;
             }
 
-            // Kiểm tra yêu cầu HTTPS trên di động
-            if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-                alert("Tính năng Micro trên điện thoại yêu cầu đường dẫn kết nối bảo mật (HTTPS)!");
+            if (isRecording && recognition) {
+                recognition.stop();
                 return;
             }
 
-            const recognition = new SpeechRecognition();
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+
             recognition.lang = 'vi-VN';
             recognition.interimResults = false;
-            recognition.maxAlternatives = 1;
 
-            // Bật hiệu ứng đổi màu đỏ nhấp nháy cho nút Mic
-            micBtn.classList.add('recording');
-            recognition.start();
+            recognition.onstart = function() {
+                isRecording = true;
+                micBtn.classList.add('recording');
+                micBtn.title = "Bấm để TẮT Micro";
+                userInput.placeholder = 'Đang lắng nghe... Bấm nút Micro lần nữa để TẮT';
+            };
 
             recognition.onresult = function(event) {
-                // ✅ SỬA LỖI UNDEFINED CHUẨN XÁC 100%: Lấy phần tử đầu tiên của mảng 2 chiều
-                if (event.results && event.results.length > 0 && event.results[0].length > 0) {
-                    const transcript = event.results[0][0].transcript;
-                    questionInput.value = transcript;
-                }
-                micBtn.classList.remove('recording');
+                const transcript = event.results[0][0].transcript;
+                userInput.value = transcript;
+                askQuestion();
             };
 
             recognition.onerror = function(event) {
-                console.error("Lỗi Micro:", event.error);
-                micBtn.classList.remove('recording');
-                if (event.error === 'not-allowed') {
-                    alert("Bạn cần cho phép ứng dụng truy cập Micro trong cài đặt trình duyệt!");
-                }
+                console.error('Lỗi nhận diện giọng nói:', event.error);
+                stopRecordingUI();
             };
 
             recognition.onend = function() {
+                stopRecordingUI();
+            };
+
+            function stopRecordingUI() {
+                isRecording = false;
                 micBtn.classList.remove('recording');
-            };
-        }
-
-
-// =======================================================
-        // 🔊 XỬ LÝ ĐỌC CÂU TRẢ LỜI (Text-To-Speech Tiếng Việt Chuẩn)
-        // =======================================================
-        function speakText(text) {
-            if (!('speechSynthesis' in window)) {
-                alert("Trình duyệt của bạn không hỗ trợ tính năng đọc âm thanh!");
-                return;
+                micBtn.title = "Bấm để BẬT Micro";
+                userInput.placeholder = 'Nhập câu hỏi hoặc bấm Micro để nói...';
             }
 
-            // Dừng câu thoại cũ đang phát
-            window.speechSynthesis.cancel();
-
-            // 1. Làm sạch văn bản: Xóa Markdown, Emoji, Gạch đầu dòng, Icon để giọng đọc không bị khựng
-            let cleanText = text
-                .replace(/\*\*(.*?)\*\*/g, '$1') // Giữ nguyên chữ trong ngoặc in đậm
-                .replace(/[\*\#\-\_\~\`\•]/g, ' ') // Xóa ký tự Markdown
-                .replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '') // Xóa Sticker/Emoji
-                .replace(/\s+/g, ' ') // Xóa khoảng trắng thừa
-                .trim();
-
-            if (!cleanText) return;
-
-            const utterance = new SpeechSynthesisUtterance(cleanText);
-            utterance.lang = 'vi-VN';
-            utterance.rate = 0.95; // Điểu chỉnh tốc độ đọc vừa phải (giúp phát âm rõ dấu hơn)
-            utterance.pitch = 1.0;
-
-            // 2. Tìm kiếm giọng đọc Tiếng Việt chuẩn tự nhiên trên thiết bị (Google/Microsoft/Apple)
-            const voices = window.speechSynthesis.getVoices();
-            const viVoice = voices.find(v => 
-                (v.lang.includes('vi') || v.lang.includes('VI')) && 
-                (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Online'))
-            ) || voices.find(v => v.lang.includes('vi') || v.lang.includes('VI'));
-
-            if (viVoice) {
-                utterance.voice = viVoice;
+            try {
+                recognition.start();
+            } catch (err) {
+                console.error("Lỗi khởi chạy Micro:", err);
+                stopRecordingUI();
             }
-
-            window.speechSynthesis.speak(utterance);
-        }
-
-        // 3. Đảm bảo trình duyệt luôn nạp sẵn danh sách giọng đọc ngay khi mở trang
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.onvoiceschanged = function() {
-                window.speechSynthesis.getVoices();
-            };
         }
     </script>
 </body>
