@@ -6,6 +6,10 @@
     <title>Trợ Lý AI Học Đường - THPT Tam Giang</title>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- KaTeX CSS & JS để hiển thị công thức toán học / LaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -159,6 +163,26 @@
 
         .message-content strong { color: #0f766e; }
         .user-message .message-content strong { color: #ffffff; }
+
+        /* Tối ưu hiển thị công thức LaTeX (KaTeX) trong khung chat */
+        .message-content .katex-display {
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 8px 4px;
+            margin: 8px 0;
+            background: #f8fafc;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .user-message .message-content .katex-display {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .message-content .katex {
+            font-size: 1.04em;
+        }
 
         .message-source {
             font-size: 11.5px;
@@ -337,7 +361,6 @@
     </style>
 </head>
 <body>
-
     <div class="chat-container">
         <!-- HEADER -->
         <div class="chat-header">
@@ -367,7 +390,7 @@
             <div class="message bot-message">
                 <div class="message-content">
                     Chào bạn! Mình là <strong>Trợ lý AI Học đường</strong> của Trường THPT Tam Giang 👋<br>
-                    Mình có thể giúp bạn tra cứu nhanh <strong>Thời khóa biểu</strong>, <strong>Lịch ôn thi TNTHPT</strong>, <strong>Kế hoạch nhà trường</strong> và các quy định an toàn học đường.<br><br>
+                    Mình có thể giúp bạn tra cứu nhanh <strong>Thời khóa biểu</strong>, <strong>Lịch ôn thi TNTHPT</strong>, <strong>Kế hoạch nhà trường</strong>, <strong>Tiêu chuẩn xét thi đua</strong> (hỗ trợ công thức toán học) và các quy định an toàn học đường.<br><br>
                     Bạn có thể chọn nút gợi ý nhanh bên dưới hoặc gõ/bấm micro để hỏi mình nhé!
                 </div>
             </div>
@@ -384,7 +407,6 @@
                 </svg>
                 <span>Thời khóa biểu</span>
             </button>
-
             <button class="topic-chip" onclick="sendQuickQuery('Cho xin lịch ôn thi tốt nghiệp THPT mới nhất')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
@@ -392,7 +414,6 @@
                 </svg>
                 <span>Lịch ôn thi TNTHPT</span>
             </button>
-
             <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch hoạt động tháng này của trường')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -402,14 +423,12 @@
                 </svg>
                 <span>Kế hoạch trường</span>
             </button>
-
             <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch phòng chống bạo lực học đường')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                 </svg>
                 <span>An toàn học đường</span>
             </button>
-
             <button class="topic-chip" onclick="sendQuickQuery('Kế hoạch tuyên truyền an toàn giao thông')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/>
@@ -431,11 +450,9 @@
                     <line x1="8" y1="23" x2="16" y2="23"/>
                 </svg>
             </button>
-
             <div class="input-wrapper">
                 <input type="text" id="user-input" placeholder="Nhập câu hỏi hoặc bấm Micro để nói..." onkeydown="if(event.key==='Enter') askQuestion()">
             </div>
-
             <!-- Nút Gửi Câu Hỏi -->
             <button id="send-btn" class="btn-round" onclick="askQuestion()" title="Gửi câu hỏi">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -457,14 +474,59 @@
             chatBox.scrollTop = chatBox.scrollHeight;
         }
 
+        // Chuyển đổi Markdown an toàn mà không làm hỏng cú pháp LaTeX ($...$, $$...$$, \(...\), \[...\])
         function formatMarkdown(text) {
             if (!text) return '';
-            let formatted = text
+
+            const mathBlocks = [];
+            const stashMath = (match) => {
+                const index = mathBlocks.length;
+                mathBlocks.push(match);
+                return `@@MATH_BLOCK_${index}@@`;
+            };
+
+            // Tạm tách các khối công thức LaTeX ra trước khi parse Markdown
+            let protectedText = text
+                .replace(/\$\$[\s\S]*?\$\$/g, stashMath)
+                .replace(/\\\[[\s\S]*?\\\]/g, stashMath)
+                .replace(/\\\([\s\S]*?\\\)/g, stashMath)
+                .replace(/(?<!\\)\$(?!\s)([^\n$]+?)(?<!\s)\$/g, stashMath);
+
+            // Parse Markdown cơ bản
+            let formatted = protectedText
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                 .replace(/\*(.*?)\*/g, '<em>$1</em>')
                 .replace(/\n\n/g, '<br><br>')
                 .replace(/\n/g, '<br>');
+
+            // Khôi phục lại các khối LaTeX nguyên vẹn (escape HTML trong công thức để KaTeX đọc chuẩn)
+            formatted = formatted.replace(/@@MATH_BLOCK_(\d+)@@/g, (_, idx) => {
+                return mathBlocks[Number(idx)]
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+            });
+
             return formatted;
+        }
+
+        // Render công thức LaTeX bằng KaTeX
+        function renderLatexInElement(element) {
+            if (typeof renderMathInElement === 'function' && element) {
+                renderMathInElement(element, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '\\[', right: '\\]', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false }
+                    ],
+                    throwOnError: false,
+                    strict: false
+                });
+            }
         }
 
         function appendMessage(sender, text, source = null, fileUrls = null) {
@@ -476,7 +538,6 @@
 
             if (sender === 'bot') {
                 let actionsHtml = '<div class="message-actions">';
-
                 // NÚT ĐỌC CÂU TRẢ LỜI
                 actionsHtml += `
                     <button class="action-btn" onclick="speakText(this)" title="Đọc câu trả lời">
@@ -514,6 +575,11 @@
 
             msgDiv.innerHTML = htmlContent;
             chatBox.appendChild(msgDiv);
+
+            // Render LaTeX ngay sau khi chèn vào DOM
+            const contentEl = msgDiv.querySelector('.message-content');
+            renderLatexInElement(contentEl);
+
             scrollToBottom();
         }
 
@@ -549,7 +615,6 @@
 
             appendMessage('user', question);
             inputField.value = '';
-
             chatHistory.push({ role: 'user', text: question });
             showTypingIndicator();
 
@@ -559,7 +624,6 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ question: question, history: chatHistory })
                 });
-
                 const data = await response.json();
                 removeTypingIndicator();
 
@@ -584,11 +648,13 @@
         function speakText(btn) {
             const msgContent = btn.closest('.message-content');
             const textToSpeak = msgContent.cloneNode(true);
+
+            // Loại bỏ nút thao tác và phần MathML ẩn của KaTeX để tránh đọc lặp công thức
             const actionsDiv = textToSpeak.querySelector('.message-actions');
             if (actionsDiv) actionsDiv.remove();
+            textToSpeak.querySelectorAll('.katex-mathml').forEach(el => el.remove());
 
             const cleanText = textToSpeak.innerText.trim();
-
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
                 const utterance = new SpeechSynthesisUtterance(cleanText);
@@ -616,7 +682,6 @@
 
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             recognition = new SpeechRecognition();
-
             recognition.lang = 'vi-VN';
             recognition.interimResults = false;
 
