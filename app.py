@@ -12,7 +12,9 @@ from flask_cors import CORS
 import google.generativeai as genai
 import pandas as pd
 from pypdf import PdfReader
-import requests
+import requests 
+import openpyxl
+import xlrd
 
 # 1. ẨN CẢNH BÁO PACKAGE CŨ
 warnings.filterwarnings('ignore', category=FutureWarning)
@@ -200,60 +202,100 @@ def parse_pdf_safely(file_path):
   return unicodedata.normalize('NFC', raw_result)
 
 
+def _grid_to_markdown(sheet_name, grid):
+    if not grid:
+        return ""
+    # Chuẩn hóa giá trị từng ô thành chuỗi trên 1 dòng
+    clean_grid = []
+    for row in grid:
+        cleaned_row = []
+        for val in row:
+            if val is None:
+                cleaned_row.append("")
+            else:
+                if isinstance(val, float) and val.is_integer():
+                    val = int(val)
+                s = str(val).strip().replace("\n", " ").replace("|", "/")
+                cleaned_row.append(s)
+        if any(cell != "" for cell in cleaned_row):
+            clean_grid.append(cleaned_row)
+
+    if not clean_grid:
+        return ""
+
+    # Loại bỏ các cột hoàn toàn trống
+    num_cols = max(len(r) for r in clean_grid)
+    for r in clean_grid:
+        while len(r) < num_cols:
+            r.append("")
+
+    non_empty_cols = [
+        c for c in range(num_cols)
+        if any(r[c] != "" for r in clean_grid)
+    ]
+    if not non_empty_cols:
+        return ""
+
+    lines = [f"### Sheet: {sheet_name}"]
+    for idx, r in enumerate(clean_grid):
+        row_cells = [r[c] for c in non_empty_cols]
+        lines.append("| " + " | ".join(row_cells) + " |")
+        if idx == 0:
+            lines.append("| " + " | ".join(["---"] * len(row_cells)) + " |")
+    return "\n".join(lines)
+
+
 def parse_excel_safely(file_path):
-  """Đọc Excel dự phòng 3 tầng an toàn"""
-  excel_sheets = None
-  try:
-    excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='openpyxl')
-  except Exception:
-    try:
-      excel_sheets = pd.read_excel(file_path, sheet_name=None, engine='xlrd')
-    except Exception:
-      try:
-        excel_sheets = pd.read_excel(file_path, sheet_name=None)
-      except Exception as err:
-        raise Exception(f'Không thể đọc file Excel: {err}')
+    results = []
+    lower_path = file_path.lower()
 
-  sheets_text_list = []
-  for sheet_name, df in excel_sheets.items():
-    df = df.dropna(how='all').dropna(axis=1, how='all')
-    if df.empty:
-      continue
+    if lower_path.endswith(".xlsx"):
+        wb = openpyxl.load_workbook(file_path, data_only=True)
+        for sheet_name in wb.sheetnames:
+            ws = wb[sheet_name]
+            max_r, max_c = ws.max_row or 0, ws.max_column or 0
+            if max_r == 0 or max_c == 0:
+                continue
+            grid = [
+                [ws.cell(row=r, column=c).value for c in range(1, max_c + 1)]
+                for r in range(1, max_r + 1)
+            ]
+            # Điền giá trị cho toàn bộ vùng ô gộp
+            for m_range in ws.merged_cells.ranges:
+                top_val = grid[m_range.min_row - 1][m_range.min_col - 1]
+                for r in range(m_range.min_row - 1, m_range.max_row):
+                    for c in range(m_range.min_col - 1, m_range.max_col):
+                        if r < len(grid) and c < len(grid[r]):
+                            grid[r][c] = top_val
 
-    rows_formatted = []
-    headers = [str(c).strip() for c in df.columns]
+            md = _grid_to_markdown(sheet_name, grid)
+            if md:
+                results.append(md)
 
-    for _, row in df.iterrows():
-      row_vals = row.values
-      row_label = str(row_vals[0]).strip() if pd.notna(row_vals[0]) else ''
+    elif lower_path.endswith(".xls"):
+        try:
+            wb = xlrd.open_workbook(file_path, formatting_info=True)
+        except Exception:
+            wb = xlrd.open_workbook(file_path)
 
-      if 'THỜI KHÓA BIỂU' in row_label.upper() or row_label.lower() in [
-          'trống',
-          'nan',
-          'none',
-          '',
-      ]:
-        continue
+        for sheet in wb.sheets():
+            grid = [
+                [sheet.cell_value(r, c) for c in range(sheet.ncols)]
+                for r in range(sheet.nrows)
+            ]
+            # Điền giá trị cho toàn bộ vùng ô gộp trong .xls
+            for rlo, rhi, clo, chi in getattr(sheet, "merged_cells", []):
+                top_val = grid[rlo][clo]
+                for r in range(rlo, rhi):
+                    for c in range(clo, chi):
+                        if r < len(grid) and c < len(grid[r]):
+                            grid[r][c] = top_val
 
-      for h, val in zip(headers[1:], row_vals[1:]):
-        val_str = str(val).strip() if pd.notna(val) else ''
-        if val_str and val_str.lower() not in [
-            'nan',
-            'trống',
-            'none',
-            'null',
-            '',
-            '[nghỉ / không có tiết]',
-        ]:
-          h_clean = h if 'Unnamed' not in h else 'Thông tin'
-          rows_formatted.append(f'{h_clean} -> {row_label}: {val_str}')
+            md = _grid_to_markdown(sheet.name, grid)
+            if md:
+                results.append(md)
 
-    if rows_formatted:
-      sheet_header = f'=== TKB TRANG TÍNH: {sheet_name} ===\n'
-      sheets_text_list.append(sheet_header + '\n'.join(rows_formatted))
-
-  return '\n\n'.join(sheets_text_list)
-
+    return "\n\n".join(results)
 
 def chunk_text(text, max_chars=2000):
   paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
